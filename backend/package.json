@@ -3,7 +3,8 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "node --test test/"
+    "test": "node --test --experimental-test-module-mocks \"test/**/*.test.js\"",
+    "test:unit": "node --test --experimental-test-module-mocks \"test/unit/**/*.test.js\""
   },
   "keywords": [],
   "author": "",
