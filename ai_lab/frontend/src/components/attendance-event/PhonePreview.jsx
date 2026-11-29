@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 
 const GEO_TEXT = {
@@ -14,7 +15,8 @@ const greeting = () => {
   return h < 11 ? 'Selamat pagi,' : h < 15 ? 'Selamat siang,' : h < 18 ? 'Selamat sore,' : 'Selamat malam,';
 };
 
-export default function PhonePreview({ clock, busy, onPunch, onLeave, onSaldo }) {
+export default function PhonePreview({ clock, busy, onPunch }) {
+  const navigate = useNavigate();
   const punches = clock?.punches ?? [];
   const last = punches[punches.length - 1];
   const isIn = clock?.next !== 'out';
@@ -62,8 +64,12 @@ export default function PhonePreview({ clock, busy, onPunch, onLeave, onSaldo })
             </div>
 
             <div className="mt-2.5 flex gap-1.5">
-              <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={onLeave}>Ajukan cuti</Button>
-              <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={onSaldo}>Saldo cuti</Button>
+              <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={() => navigate('/attendance/cuti')}>
+                Ajukan cuti
+              </Button>
+              <Button variant="outline" size="sm" className="h-7 flex-1 text-xs" onClick={() => navigate('/attendance/cuti')}>
+                Saldo cuti
+              </Button>
             </div>
           </>
         )}

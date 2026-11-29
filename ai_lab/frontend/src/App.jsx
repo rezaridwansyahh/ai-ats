@@ -18,6 +18,7 @@ import AttendanceRekap from "./pages/AttendanceRekap"
 import AttendanceRekapDetail from "./pages/AttendanceRekapDetail"
 import AttendanceLeave from "./pages/AttendanceLeave"
 import LeavePortal from "./pages/LeavePortal"
+import AttendanceSetting from "./pages/AttendanceSetting"
 
 function ComingSoon() {
   return (
@@ -55,7 +56,7 @@ function App() {
           <Route path="/attendance/cuti" element={<AttendanceLeave />} />
           <Route path="/attendance/impor" element={<AttendanceImport />} />
           <Route path="/attendance/absen" element={<AttendanceEvent />} />
-          <Route path="/attendance/pengaturan" element={<ComingSoon />} />
+          <Route path="/attendance/pengaturan" element={<AttendanceSetting />} />
 
           <Route path="*" element={<ComingSoon />} />
         </Route>
