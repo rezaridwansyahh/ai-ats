@@ -29,6 +29,14 @@ deploy_to_webroot() {
   sudo rsync -a --delete "$src/" "$dest/"
 }
 
+check_syntax() {
+  local dir="$1" label="$2"
+  log "$label — checking syntax..."
+  find "$dir" -path "$dir/node_modules" -prune -o -name "*.js" -print0 \
+    | xargs -0 -n1 node --check
+  log "$label — syntax OK."
+}
+
 restart_node_process() {
   local dir="$1" label="$2" logfile="$3"
   local pid
@@ -59,6 +67,7 @@ echo ""
 info "========== PORTAL BACKEND =========="
 log "Installing dependencies..."
 cd "$ROOT_DIR/backend" && npm install --production
+check_syntax "$ROOT_DIR/backend" "Portal backend"
 log "Restarting pm2..."
 pm2 restart ats-backend
 if pm2 describe ats-worker > /dev/null 2>&1; then
@@ -80,6 +89,7 @@ log "Portal frontend deployed."
 echo ""
 info "========== LANDING BACKEND =========="
 cd "$ROOT_DIR/landing/backend" && npm install --production
+check_syntax "$ROOT_DIR/landing/backend" "Landing backend"
 restart_node_process "$ROOT_DIR/landing/backend" "Landing backend" "$LANDING_LOG"
 log "Landing backend deployed."
 
