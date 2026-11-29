@@ -64,6 +64,24 @@ git pull origin master
 log "Code updated."
 
 echo ""
+info "========== DATABASE MIGRATIONS =========="
+# Applied before the backend restarts, so new code never runs against an old
+# schema. List only idempotent migrations (IF NOT EXISTS / ON CONFLICT) — they
+# run on every deploy. If one fails, set -e stops the deploy and the running
+# backend is left untouched.
+MIGRATIONS=(
+  "029_multi_app.sql"
+)
+command -v psql > /dev/null || err "psql not found — install postgresql-client on this server."
+DB_URL=$(grep -E '^DATABASEURL=' "$ROOT_DIR/backend/.env" | head -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
+[ -n "$DB_URL" ] || err "DATABASEURL missing in backend/.env"
+for m in "${MIGRATIONS[@]}"; do
+  log "Applying $m..."
+  psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$ROOT_DIR/backend/src/db/migrations/$m"
+done
+log "Migrations applied."
+
+echo ""
 info "========== PORTAL BACKEND =========="
 log "Installing dependencies..."
 cd "$ROOT_DIR/backend" && npm install --production
