@@ -10,6 +10,8 @@ SELECT setval('company_usage_id_seq',             COALESCE((SELECT MAX(id) FROM 
 SELECT setval('candidate_screening_id_seq',       COALESCE((SELECT MAX(id) FROM candidate_screening), 1));
 SELECT setval('candidate_interview_id_seq',       COALESCE((SELECT MAX(id) FROM candidate_interview), 1));
 SELECT setval('master_roles_id_seq',              COALESCE((SELECT MAX(id) FROM master_roles), 1));
+SELECT setval('master_apps_id_seq',               COALESCE((SELECT MAX(id) FROM master_apps), 1));
+SELECT setval('mapping_company_apps_id_seq',      COALESCE((SELECT MAX(id) FROM mapping_company_apps), 1));
 SELECT setval('master_modules_id_seq',            COALESCE((SELECT MAX(id) FROM master_modules), 1));
 SELECT setval('master_menus_id_seq',              COALESCE((SELECT MAX(id) FROM master_menus), 1));
 SELECT setval('mapping_modules_menus_id_seq',     COALESCE((SELECT MAX(id) FROM mapping_modules_menus), 1));

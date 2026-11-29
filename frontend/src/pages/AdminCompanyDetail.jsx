@@ -6,8 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { toast } from 'sonner';
 
-import { getCompanyById, getCompanyUsers, updateCompanyById } from '@/features/company/api/company.api';
+import { getCompanyById, getCompanyUsers, updateCompanyById, setCompanyAppGrant } from '@/features/company/api/company.api';
 import { CompanyFormDialog } from '@/components/admin/CompanyFormDialog';
+import { CompanyAppsCard } from '@/components/admin/CompanyAppsCard';
+import { RevokeAppDialog } from '@/components/admin/RevokeAppDialog';
 
 export default function AdminCompanyDetail() {
   const { id } = useParams();
@@ -20,6 +22,9 @@ export default function AdminCompanyDetail() {
 
   const [formOpen, setFormOpen]     = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const [pendingAppId, setPendingAppId] = useState(null);
+  const [revokeTarget, setRevokeTarget] = useState(null);
 
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -51,6 +56,29 @@ export default function AdminCompanyDetail() {
     }
   };
 
+  const updateGrant = async (app, granted) => {
+    setPendingAppId(app.id);
+    try {
+      const apps = await setCompanyAppGrant(company.id, app.id, granted);
+      setCompany((prev) => ({ ...prev, apps }));
+      toast.success(`${app.name} ${granted ? 'granted' : 'revoked'}`);
+    } catch (err) {
+      toast.error(err.response?.data?.message || `Failed to update ${app.name}`);
+      throw err;
+    } finally {
+      setPendingAppId(null);
+    }
+  };
+
+  // Granting applies straight away; revoking asks first.
+  const handleToggleApp = (app, granted) => {
+    if (granted) {
+      updateGrant(app, true).catch(() => {});
+    } else {
+      setRevokeTarget(app);
+    }
+  };
+
   if (loading) {
     return <div className="px-4 py-10 text-sm text-muted-foreground text-center">Loading…</div>;
   }
@@ -75,7 +103,7 @@ export default function AdminCompanyDetail() {
         </Button>
         <div className="flex-1">
           <h1 className="text-xl font-bold tracking-tight">{company.name}</h1>
-          <p className="text-xs text-muted-foreground">Tenant profile and roster.</p>
+          <p className="text-xs text-muted-foreground">Tenant profile, app access and roster.</p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setFormOpen(true)}>
           <Pencil className="h-3.5 w-3.5" />
@@ -103,6 +131,12 @@ export default function AdminCompanyDetail() {
           </div>
         </div>
       </div>
+
+      <CompanyAppsCard
+        apps={company.apps || []}
+        onToggle={handleToggleApp}
+        pendingAppId={pendingAppId}
+      />
 
       {company.description && (
         <Card>
@@ -157,6 +191,15 @@ export default function AdminCompanyDetail() {
         company={company}
         onSubmit={handleSubmit}
         loading={submitting}
+      />
+
+      <RevokeAppDialog
+        open={!!revokeTarget}
+        onOpenChange={(open) => { if (!open) setRevokeTarget(null); }}
+        app={revokeTarget}
+        companyName={company.name}
+        onConfirm={(app) => updateGrant(app, false)}
+        loading={!!revokeTarget && pendingAppId === revokeTarget.id}
       />
     </div>
   );

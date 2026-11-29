@@ -1,4 +1,5 @@
 import getDb from "../../config/postgres.js"
+import { APP_GRANTED_FOR_ROLE_SQL } from "../app/app.model.js";
 
 const UPDATABLE_COLUMNS = ['module_menu_id', 'functionality'];
 
@@ -52,12 +53,14 @@ class PermissionModel {
         perm.functionality,
         m.id             AS module_id,
         m.name           AS module_name,
+        a.code           AS app_code,
         menu.id          AS menu_id,
         menu.name        AS menu_name
       FROM global_permissions perm
       JOIN mapping_modules_menus mm ON perm.module_menu_id = mm.id
       JOIN master_modules m         ON mm.module_id = m.id
       JOIN master_menus menu        ON mm.menu_id   = menu.id
+      LEFT JOIN master_apps a       ON a.id = m.app_id
       ORDER BY m.id, menu.id, perm.id
     `);
     return result.rows;
@@ -72,6 +75,7 @@ class PermissionModel {
         r.name AS role_name,
         m.id AS module_id,
         m.name AS module_name,
+        a.code AS app_code,
         menu.id AS menu_id,
         menu.name AS menu_name
       FROM master_roles r
@@ -80,6 +84,7 @@ class PermissionModel {
       JOIN mapping_modules_menus mm ON perm.module_menu_id = mm.id
       JOIN master_modules m ON mm.module_id = m.id
       JOIN master_menus menu ON mm.menu_id = menu.id
+      LEFT JOIN master_apps a ON a.id = m.app_id
       WHERE r.id = $1
       ORDER BY m.id, menu.id, perm.id
     `, [role_id]);
@@ -105,6 +110,7 @@ class PermissionModel {
         AND mo.name = $1
         AND me.name = $${roleIds.length + 2}
         AND p.functionality = $${roleIds.length + 3}
+        AND ${APP_GRANTED_FOR_ROLE_SQL}
     `;
 
     // Parameters: [moduleName, ...roleIds, menuName, functionality]
@@ -120,15 +126,18 @@ class PermissionModel {
     const query = `
       SELECT DISTINCT 
         rp.role_id, 
-        mo.name as module_name, 
-        me.name as menu_name, 
+        mo.name as module_name,
+        a.code as app_code,
+        me.name as menu_name,
         p.functionality
       FROM mapping_roles_permissions rp
       INNER JOIN global_permissions p ON rp.permission_id = p.id
       INNER JOIN mapping_modules_menus mm ON p.module_menu_id = mm.id
       INNER JOIN master_modules mo ON mm.module_id = mo.id
       INNER JOIN master_menus me ON mm.menu_id = me.id
+      LEFT JOIN master_apps a ON a.id = mo.app_id
       WHERE rp.role_id IN (${placeholders})
+        AND ${APP_GRANTED_FOR_ROLE_SQL}
       ORDER BY mo.name, me.name, p.functionality
     `;
     
@@ -138,12 +147,13 @@ class PermissionModel {
     const permissions = [];
     
     result.rows.forEach(row => {
-      const { module_name, menu_name, functionality } = row;
+      const { module_name, app_code, menu_name, functionality } = row;
       
       // Find existing module
       let module = permissions.find(m => m.module === module_name);
       if (!module) {
-        module = { module: module_name, menus: [] };
+        // app: null = shared module (Settings), shown in every app
+        module = { module: module_name, app: app_code ?? null, menus: [] };
         permissions.push(module);
       }
       

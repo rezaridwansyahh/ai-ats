@@ -34,6 +34,8 @@ import templateStage from "./src/modules/stages/template-stage/template-stage.ro
 import automationSetting from "./src/modules/automation-setting/automation.route.js"
 import screening from "./src/modules/screening/screening.route.js"
 import company from "./src/modules/company/company.route.js"
+import appRoute from "./src/modules/app/app.route.js"
+import requireApp from "./src/shared/middleware/require-app.middleware.js";
 import companyUsage from "./src/modules/company-usage/company-usage.route.js"
 import setting from "./src/modules/setting/setting.route.js"
 import portalAssessment from "./src/modules/portal-assessment/portal-assessment.route.js"
@@ -86,61 +88,68 @@ app.use(cors({
   credentials: true,
 }));
 
+// Route groups that belong to Smart Recruitment are closed when the
+// caller's company is not granted the app. Shared routes (auth, user, role,
+// permission, module, menu, company, app, company-usage, setting) and the
+// tokenless candidate portals are left open.
+const smartRecruitment = requireApp('smart-recruitment');
+
 api.use("/auth", auth);
-api.use("/cookies", cookies);
-api.use("/linkedin", linkedin);
+api.use("/cookies", smartRecruitment, cookies);
+api.use("/linkedin", smartRecruitment, linkedin);
 api.use("/role", role);
 api.use("/user", user);
 api.use("/permission", permission);
 api.use("/module", module);
 api.use("/menu", menu);
-api.use("/account", jobAccount);
-api.use("/job-posting", jobPosting);
-api.use("/job-sourcing", jobSourcing);
-api.use("/job", job);
-api.use("/applicant", applicant);
-api.use("/candidate-pipeline", candidatePipeline);
-api.use("/sourcing", sourcing);
-api.use("/pipeline", jobStage);
-api.use("/stage-category", stageCategory);
-api.use("/template-stage", templateStage);
-api.use("/automation-setting", automationSetting);
-api.use("/screening", screening);
+api.use("/account", smartRecruitment, jobAccount);
+api.use("/job-posting", smartRecruitment, jobPosting);
+api.use("/job-sourcing", smartRecruitment, jobSourcing);
+api.use("/job", smartRecruitment, job);
+api.use("/applicant", smartRecruitment, applicant);
+api.use("/candidate-pipeline", smartRecruitment, candidatePipeline);
+api.use("/sourcing", smartRecruitment, sourcing);
+api.use("/pipeline", smartRecruitment, jobStage);
+api.use("/stage-category", smartRecruitment, stageCategory);
+api.use("/template-stage", smartRecruitment, templateStage);
+api.use("/automation-setting", smartRecruitment, automationSetting);
+api.use("/screening", smartRecruitment, screening);
 api.use("/company", company);
+api.use("/app", appRoute);
 api.use("/company-usage", companyUsage);
 api.use("/setting", setting);
-api.use("/assessment", assessment);
-api.use("/participant", participant);
-api.use("/question", question);
-api.use("/assessment-answer", assessmentAnswer);
-api.use("/assessment-score", assessmentScore);
-api.use("/session", session);
-api.use("/external-assessment", externalAssessment);
-api.use("/assessment-battery-result", assessmentBatteryResult);
-api.use("/assessment-ai", assessmentAI);
+api.use("/assessment", smartRecruitment, assessment);
+api.use("/participant", smartRecruitment, participant);
+api.use("/question", smartRecruitment, question);
+api.use("/assessment-answer", smartRecruitment, assessmentAnswer);
+api.use("/assessment-score", smartRecruitment, assessmentScore);
+api.use("/session", smartRecruitment, session);
+api.use("/external-assessment", smartRecruitment, externalAssessment);
+api.use("/assessment-battery-result", smartRecruitment, assessmentBatteryResult);
+api.use("/assessment-ai", smartRecruitment, assessmentAI);
 api.use("/portal-assessment", portalAssessment);
 api.use("/portal-qa", portalQa);
-api.use("/interview", interview);
-api.use("/background-check", backgroundCheck);
+api.use("/interview", smartRecruitment, interview);
+api.use("/background-check", smartRecruitment, backgroundCheck);
 api.use("/portal-bg-consent", portalBg);
-api.use("/offer", offer);
-api.use("/onboarding", onboarding);
-api.use("/onboarding-lms", onboardingLms);
+api.use("/offer", smartRecruitment, offer);
+api.use("/onboarding", smartRecruitment, onboarding);
+api.use("/onboarding-lms", smartRecruitment, onboardingLms);
 api.use("/portal-offer", portalOffer);
-api.use("/offer-template", offerTemplate);
-api.use("/interview-pack", interviewPack);
+api.use("/offer-template", smartRecruitment, offerTemplate);
+api.use("/interview-pack", smartRecruitment, interviewPack);
 api.use("/portal-interview", portalInterview);
-api.use("/offer-pack", offerPack)
+api.use("/offer-pack", smartRecruitment, offerPack);
 api.use("/portal-contract", portalContract);
-api.use("/email-template", emailTemplate)
+api.use("/email-template", smartRecruitment, emailTemplate);
 api.use("/portal-onboarding", portalOnboarding);
 api.use("/portal-careers", portalCareers);
-api.use("/onboarding-assessment-result", onboardingAssessmentResult);
-api.use("/onboarding-question", onboardingQuestion);
-api.use("/chat-bot/source", chatBotSource);
-api.use("/chat-bot/conversation", chatBotConversation);
-api.use("/chat-bot/message", chatBotMessage);
-api.use("/form", form);
+api.use("/onboarding-assessment-result", smartRecruitment, onboardingAssessmentResult);
+api.use("/onboarding-question", smartRecruitment, onboardingQuestion);
+api.use("/chat-bot/source", smartRecruitment, chatBotSource);
+api.use("/chat-bot/conversation", smartRecruitment, chatBotConversation);
+api.use("/chat-bot/message", smartRecruitment, chatBotMessage);
+api.use("/form", smartRecruitment, form);
 
 app.use(["/api", "/portal/api"], api);
 

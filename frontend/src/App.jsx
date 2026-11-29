@@ -62,6 +62,8 @@ import AdminCompanies from "./pages/AdminCompanies"
 import AdminRoles from "./pages/AdminRoles"
 import AdminCompanyDetail from "./pages/AdminCompanyDetail"
 import { RequireSuperAdmin } from "./components/auth/RequireSuperAdmin"
+import AppPickerPage from "./pages/AppPicker"
+import AppComingSoonPage from "./pages/AppComingSoon"
 
 function App() {
   return (
@@ -73,6 +75,7 @@ function App() {
         <Route path="/careers/:slug" element={<CareersListPage />} />
         <Route path="/careers/:slug/jobs/:jobId" element={<CareerJobPage />} />
         <Route path="/register" element={<RegisterPage />} />
+        <Route path="/apps" element={<AppPickerPage />} />
 
         {/* Public candidate-facing portal */}
         <Route path="/assessment-placement/:hash" element={<AssessmentPlacementPage />} />
@@ -139,6 +142,10 @@ function App() {
         
         <Route path="/selection/onboarding" element={<OnboardingWorkboard />} />
         <Route path="/selection/onboarding/:onboardingId" element={<OnboardingPage />} />
+
+        {/* People Hub and Attendance Intelligence are granted but not built yet */}
+        <Route path="/people/*" element={<AppComingSoonPage code="people-hub" />} />
+        <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}
         <Route path="*" element={<ComingSoonPage />} />

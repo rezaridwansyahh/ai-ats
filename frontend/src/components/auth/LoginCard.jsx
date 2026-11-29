@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useNavigate } from "react-router-dom"
 import { loginUser } from "@/services/auth"
+import { storeApps, landingPathFor, clearAppState } from "@/utils/apps"
 import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -64,8 +65,10 @@ export function LoginCard() {
       localStorage.setItem('role', JSON.stringify(res.role ?? []))
       localStorage.setItem('permissions', JSON.stringify(res.permissions ?? []))
       localStorage.setItem('userData', JSON.stringify(res ?? null))
+      clearAppState()
+      storeApps(res.apps ?? [])
 
-      navigate(res.isSuperAdmin ? '/admin/dashboard' : '/dashboard');
+      navigate(res.isSuperAdmin ? '/admin/dashboard' : landingPathFor(res.apps));
     } catch (err) {
       setError(
         err.response?.data?.message

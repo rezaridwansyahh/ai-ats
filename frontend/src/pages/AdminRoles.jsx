@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { Search, ShieldCheck, Eye, XCircle } from 'lucide-react';
+import { Search, ShieldCheck, Eye, XCircle, Layers } from 'lucide-react';
+import { getCompanyApps } from '@/features/company/api/company.api';
+import { getAppMeta } from '@/config/apps';
+import { groupModulesByApp } from '@/utils/apps';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -112,16 +115,22 @@ export default function AdminRoles() {
 
 function RolePermissionsViewDialog({ role, open, onOpenChange }) {
   const [modules, setModules] = useState([]);
+  const [apps, setApps]       = useState(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!open || !role) return;
     setLoading(true);
-    getRolePermissions(role.id)
-      .then(({ data }) => setModules(data.modules || []))
-      .catch(() => setModules([]))
+    Promise.all([
+      getRolePermissions(role.id).then(({ data }) => data.modules || []).catch(() => []),
+      // The role's company grants, so apps it can't use yet are flagged.
+      role.company_id ? getCompanyApps(role.company_id).catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([mods, companyApps]) => { setModules(mods); setApps(companyApps); })
       .finally(() => setLoading(false));
   }, [open, role]);
+
+  const groups = groupModulesByApp(modules, apps, (code) => getAppMeta(code).shortName);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -141,24 +150,41 @@ function RolePermissionsViewDialog({ role, open, onOpenChange }) {
         ) : modules.length === 0 ? (
           <p className="text-sm text-muted-foreground py-4">No permissions granted.</p>
         ) : (
-          <div className="space-y-3">
-            {modules.map((mod) => (
-              <div key={mod.id}>
-                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1.5">{mod.name}</p>
-                {mod.menus.map((menu) => (
-                  <div key={menu.id} className="flex items-center justify-between py-1.5 border-b border-border/60 last:border-0">
-                    <span className="text-sm">{menu.name}</span>
-                    <div className="flex gap-1">
-                      {menu.permissions.map((p) => (
-                        <span key={p.id} className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${FUNC_COLORS[p.functionality] || 'bg-muted text-muted-foreground'}`}>
-                          {p.functionality}
-                        </span>
-                      ))}
-                    </div>
+          <div className="space-y-4">
+            {groups.map(({ key, app, modules: groupModules }) => {
+              const { icon: AppIcon } = app ? getAppMeta(app.code) : { icon: Layers };
+              const notGranted = app && !app.granted;
+              return (
+                <div key={key} className="rounded-lg border border-border">
+                  <div className="flex items-center gap-2 px-3 py-2 bg-muted/50 rounded-t-lg">
+                    <AppIcon className={`h-4 w-4 ${notGranted ? 'text-muted-foreground' : 'text-primary'}`} />
+                    <span className="text-sm font-semibold">{app ? app.name : 'Shared'}</span>
+                    <span className="ml-auto text-[11px] text-muted-foreground">
+                      {!app ? 'Used by every app' : notGranted ? 'Company has no access' : 'Role can open this app'}
+                    </span>
                   </div>
-                ))}
-              </div>
-            ))}
+                  <div className="px-3 py-2 space-y-2">
+                    {groupModules.map((mod) => (
+                      <div key={mod.id}>
+                        <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground mb-1">{mod.name}</p>
+                        {mod.menus.map((menu) => (
+                          <div key={menu.id} className="flex items-center justify-between py-1.5 border-b border-border/60 last:border-0">
+                            <span className="text-sm">{menu.name}</span>
+                            <div className="flex gap-1">
+                              {menu.permissions.map((p) => (
+                                <span key={p.id} className={`text-[10px] px-1.5 py-0.5 rounded font-medium ${FUNC_COLORS[p.functionality] || 'bg-muted text-muted-foreground'}`}>
+                                  {p.functionality}
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </DialogContent>

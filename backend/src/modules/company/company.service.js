@@ -1,5 +1,6 @@
 import CompanyModel from './company.model.js';
 import userService from '../user/user.service.js';
+import appService from '../app/app.service.js';
 
 class CompanyService {
   async getById(id) {
@@ -12,11 +13,16 @@ class CompanyService {
   async getByIdDetail(id) {
     const company = await CompanyModel.findByIdWithUserCount(id);
     if (!company) throw { status: 404, message: 'Company not found' };
-    return company;
+    const apps = await appService.getForCompany(id);
+    return { ...company, apps };
   }
 
   async getAll() {
-    return await CompanyModel.findAll();
+    const [companies, codesByCompany] = await Promise.all([
+      CompanyModel.findAll(),
+      appService.getGrantedCodesByCompany(),
+    ]);
+    return companies.map((c) => ({ ...c, app_codes: codesByCompany.get(c.id) ?? [] }));
   }
 
   // Platform-admin roster for one tenant — never expose the password hash
@@ -26,9 +32,13 @@ class CompanyService {
     return users.map(({ password, ...rest }) => rest);
   }
 
-  async create(payload) {
+  // Used by both public signup and the superadmin panel, so every new
+  // company gets the default app grant from one place.
+  async create(payload, createdBy = null) {
     if (!payload?.name) throw { status: 400, message: 'name is required' };
-    return await CompanyModel.create(payload);
+    const company = await CompanyModel.create(payload);
+    await appService.grantDefault(company.id, createdBy);
+    return company;
   }
 
   async update(id, payload) {

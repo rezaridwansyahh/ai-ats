@@ -7,6 +7,7 @@ import RoleService from '../role/role.service.js';
 import logger from '../../shared/utils/logger.js';
 import PermissionModel from '../permission/permission.model.js';
 import CompanyService from '../company/company.service.js';
+import AppService from '../app/app.service.js';
 
 class AuthService {
   async login(email, password) {
@@ -28,6 +29,8 @@ class AuthService {
 
     const roleIds = role.map(r => r.id);
     const {permissions} = await PermissionModel.checkPermissionsRoleId(roleIds);
+    // Superadmin lands on the admin panel and never picks an app.
+    const apps = isSuperAdmin ? [] : await AppService.getForUser(user.company_id, role);
 
     // JWT payload
     const payload = {
@@ -55,6 +58,7 @@ class AuthService {
       },
       role,
       permissions,
+      apps,
       isSuperAdmin
     };
   }

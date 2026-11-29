@@ -3,7 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, RefreshCw, XCircle, Building2, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
 import { PageHeader } from '@/components/common';
+import { getAppMeta } from '@/config/apps';
 import { toast } from 'sonner';
 
 import { getAllCompanies, createCompany, updateCompanyById } from '@/features/company/api/company.api';
@@ -104,6 +106,17 @@ export default function AdminCompanies() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0">
+                    <div className="hidden sm:flex items-center gap-1">
+                      {(c.app_codes || []).length === 0 ? (
+                        <span className="text-[11px] text-muted-foreground">No apps</span>
+                      ) : (
+                        c.app_codes.map((code) => (
+                          <Badge key={code} variant="outline" className="text-[10px] px-2 py-0">
+                            {getAppMeta(code).shortName}
+                          </Badge>
+                        ))
+                      )}
+                    </div>
                     <span className="text-xs text-muted-foreground">
                       {c.user_count} user{c.user_count === 1 ? '' : 's'}
                     </span>

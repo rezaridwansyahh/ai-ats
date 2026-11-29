@@ -76,7 +76,8 @@ class PermissionService {
 
     for (const p of rows) {
       if (!moduleMap.has(p.module_id)) {
-        moduleMap.set(p.module_id, { id: p.module_id, name: p.module_name, menus: [] });
+        // app_code null = shared module (Settings) used by every app
+        moduleMap.set(p.module_id, { id: p.module_id, name: p.module_name, app_code: p.app_code ?? null, menus: [] });
         modules.push(moduleMap.get(p.module_id));
       }
 

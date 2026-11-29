@@ -48,7 +48,7 @@ class CompanyController {
 
   async create(req, res) {
     try {
-      const company = await companyService.create(req.body || {});
+      const company = await companyService.create(req.body || {}, req.user.user_id);
       res.status(201).json({ message: 'Company created', company });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });

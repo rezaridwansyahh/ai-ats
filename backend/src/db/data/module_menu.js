@@ -28,4 +28,9 @@ export default [
   // Offer & Onboard (module 6)
   { id: 26, module_id: 6, menu_id: 20 }, // Offer & Contract
   { id: 27, module_id: 6, menu_id: 21 }, // Onboarding
+
+  // Appended last: permissions.js numbers permissions by row position, so
+  // adding rows anywhere else would renumber every permission after them.
+  { id: 29, module_id: 7, menu_id: 29 }, // People Hub → People Overview
+  { id: 30, module_id: 8, menu_id: 30 }, // Attendance → Attendance Overview
 ];
