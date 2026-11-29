@@ -12,13 +12,14 @@ import {
   SidebarHeader,
   SidebarFooter,
 } from '@/components/ui/sidebar';
-import { Home, Building2, ShieldCheck } from 'lucide-react';
+import { Home, Building2, ShieldCheck, History } from 'lucide-react';
 import { UserFooter, AppVersion } from '@/components/common';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', icon: Home,        route: '/admin/dashboard' },
   { label: 'Companies', icon: Building2,   route: '/admin/companies' },
   { label: 'Roles',     icon: ShieldCheck, route: '/admin/roles' },
+  { label: 'Changelog', icon: History,     route: '/admin/changelog' },
 ];
 
 export function AdminSidebar() {
