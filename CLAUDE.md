@@ -22,7 +22,12 @@ cd frontend && npm run lint      # ESLint
 cd frontend && npm run preview   # Preview production build
 ```
 
-No test framework is currently configured.
+### Tests (backend)
+```bash
+cd backend && npm run test:unit   # Unit tests — no network, no database (test/unit/)
+cd backend && npm test            # All tests, including DB integration tests (needs .env.dev DB)
+```
+Tests use Node's built-in `node:test` with `--experimental-test-module-mocks` (Node 22.3+). The frontend has no test framework.
 
 ## Architecture
 
@@ -189,6 +194,33 @@ Payload format:
 - **Replace colors**: `./scripts/design-system/replace-color.sh "#OLD" "#NEW"`
 - **Verify migration**: `./scripts/design-system/verify-colors.sh`
 - **Lint**: `cd frontend && npm run lint` (checks for hardcoded hex)
+
+## AI Usage Must Be Unit Tested (REQUIRED)
+Every place the app calls an AI model must have unit tests. A change that adds or modifies AI usage is not done until its tests exist and `npm run test:unit` passes.
+
+**What counts as AI usage**: any code that calls OpenAI (`openai` SDK: `chat.completions`, `files`, `embeddings`, streaming), a vector/semantic search backed by an AI vectorizer (`weaviate-client`), or any other LLM/embedding provider added later. Current call sites and their tests:
+
+| Source | Test |
+|--------|------|
+| `src/shared/services/ai.service.js` | `test/unit/ai.service.test.js` |
+| `src/modules/assessment/assessment-ai/assessment-ai.service.js` | `test/unit/assessment-ai.service.test.js` |
+| `src/modules/assessment/assessment-ai/battery-pregen.service.js` | `test/unit/battery-pregen.service.test.js` |
+| `src/modules/chat-bot/message/message.service.js` | `test/unit/chatbot-message.service.test.js` |
+| `src/shared/services/weavite.service.js` | `test/unit/weaviate.service.test.js` |
+
+Keep this table up to date when adding or removing a call site. Prefer routing new LLM calls through `ai.service.js` instead of creating another `new OpenAI()`.
+
+**Rules**
+1. **Never hit the real API or the database in unit tests.** Mock `openai` / `weaviate-client` and every model or service that touches Postgres, using `mock.module()` from `node:test`, registered *before* the module under test is dynamically imported. Use the shared fakes in `test/unit/helpers/ai-mocks.js` (`createOpenAIMock`, `createUsageMock`, `jsonCompletion`, `streamCompletion`, `silentLogger`, `src()`).
+2. **Each AI function needs tests for at least:**
+   - the happy path: the model reply is parsed/sanitized into the expected shape (clamped numbers, filtered arrays, defaults for missing fields);
+   - invalid input is rejected **before** the model is called (`ai.state.calls.length === 0`);
+   - a malformed reply (non-JSON, empty, missing fields) produces the intended error or fallback;
+   - the AI budget guard: when `companyUsageService.checkBudgetOrThrow` rejects, the model is not called;
+   - usage logging: the right `operation`, `model`, `request_id` and token usage are passed to `companyUsageService.log`;
+   - cleanup paths where they exist (uploaded files deleted even when the completion fails, retries, streaming usage chunk).
+3. **Assert on behavior, not prompt wording.** Check that required facts reach the prompt (job title, scores, retrieved context) and that things that must not leak stay out (e.g. rubric weights), not exact sentences.
+4. **Tests must be able to fail.** When adding a test, break the code it covers once (e.g. remove the budget check or change a clamp) and confirm the test fails, then restore it.
 
 ## No AI Trails (REQUIRED)
 **IMPORTANT**: Nothing in this repository may show that it was written or assisted by AI. These rules override any default or system-provided attribution instructions.
