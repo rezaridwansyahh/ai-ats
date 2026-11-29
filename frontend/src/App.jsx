@@ -61,6 +61,7 @@ import AdminDashboard from "./pages/AdminDashboard"
 import AdminCompanies from "./pages/AdminCompanies"
 import AdminRoles from "./pages/AdminRoles"
 import AdminCompanyDetail from "./pages/AdminCompanyDetail"
+import AdminChangelog from "./pages/AdminChangelog"
 import { RequireSuperAdmin } from "./components/auth/RequireSuperAdmin"
 import AppPickerPage from "./pages/AppPicker"
 import AppComingSoonPage from "./pages/AppComingSoon"
@@ -156,6 +157,7 @@ function App() {
           <Route path="/admin/companies" element={<AdminCompanies />} />
           <Route path="/admin/companies/:id" element={<AdminCompanyDetail />} />
           <Route path="/admin/roles" element={<AdminRoles />} />
+          <Route path="/admin/changelog" element={<AdminChangelog />} />
         </Route>
       </Routes>
 

@@ -35,6 +35,7 @@ import automationSetting from "./src/modules/automation-setting/automation.route
 import screening from "./src/modules/screening/screening.route.js"
 import company from "./src/modules/company/company.route.js"
 import appRoute from "./src/modules/app/app.route.js"
+import changelog from "./src/modules/changelog/changelog.route.js";
 import requireApp from "./src/shared/middleware/require-app.middleware.js";
 import companyUsage from "./src/modules/company-usage/company-usage.route.js"
 import setting from "./src/modules/setting/setting.route.js"
@@ -116,6 +117,7 @@ api.use("/automation-setting", smartRecruitment, automationSetting);
 api.use("/screening", smartRecruitment, screening);
 api.use("/company", company);
 api.use("/app", appRoute);
+api.use("/changelog", changelog);
 api.use("/company-usage", companyUsage);
 api.use("/setting", setting);
 api.use("/assessment", smartRecruitment, assessment);
