@@ -13,7 +13,7 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import { Home, Building2, ShieldCheck } from 'lucide-react';
-import { UserFooter } from '@/components/common';
+import { UserFooter, AppVersion } from '@/components/common';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', icon: Home,        route: '/admin/dashboard' },
@@ -92,6 +92,7 @@ export function AdminSidebar() {
 
       <SidebarFooter className="border-t border-sidebar-border/70 p-2">
         <UserFooter user={user} onLogout={handleLogout} />
+        <AppVersion className="block text-center" />
       </SidebarFooter>
     </Sidebar>
   );

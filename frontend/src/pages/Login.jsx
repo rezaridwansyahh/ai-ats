@@ -1,4 +1,5 @@
 import { LoginCard } from "@/components/auth/LoginCard";
+import { APP_VERSION } from "@/config/version";
 
 export default function LoginPage() {
   return (
@@ -70,7 +71,7 @@ export default function LoginPage() {
         {/* Footer */}
         <div className="relative z-10 flex items-center justify-between">
           <p className="text-white/35 text-xs">
-            &copy; {new Date().getFullYear()} Myralix. All rights reserved.
+            &copy; {new Date().getFullYear()} Myralix. All rights reserved. · v{APP_VERSION}
           </p>
           <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15">
             <span className="h-1.5 w-1.5 rounded-full bg-[#14B8A6] animate-pulse" />

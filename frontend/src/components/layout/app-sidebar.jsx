@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import { hasPermission } from '@/utils/permissions';
 import { useCompany } from '@/features/company/context/CompanyProvider';
-import { TenantCard, UserFooter } from '@/components/common';
+import { TenantCard, UserFooter, AppVersion } from '@/components/common';
 import { AppSwitcher } from '@/components/layout/AppSwitcher';
 import { SMART_RECRUITMENT, clearAppState, setLastApp } from '@/utils/apps';
 
@@ -616,6 +616,7 @@ export function AppSidebar({ apps, activeApp = SMART_RECRUITMENT }) {
       {/* ── Footer: user card ── */}
       <SidebarFooter className="border-t border-sidebar-border/70 p-2">
         <UserFooter user={user} onLogout={handleLogout} />
+        <AppVersion className="block text-center" />
       </SidebarFooter>
 
     </Sidebar>
