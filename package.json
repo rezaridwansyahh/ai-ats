@@ -1,0 +1,20 @@
+{
+  "name": "ai-ats",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Myralix platform. This version is the product version, managed by semantic-release; do not edit it by hand.",
+  "scripts": {
+    "prepare": "husky",
+    "release:dry": "semantic-release --dry-run --no-ci"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
+    "@semantic-release/changelog": "^6.0.3",
+    "@semantic-release/exec": "^7.1.0",
+    "@semantic-release/git": "^10.0.1",
+    "conventional-changelog-conventionalcommits": "^10.4.1",
+    "husky": "^9.1.7",
+    "semantic-release": "^24.2.9"
+  }
+}
