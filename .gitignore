@@ -18,3 +18,4 @@ debug html/
 backend/.env
 backend/.env
 CLAUDE.md
+/node_modules/

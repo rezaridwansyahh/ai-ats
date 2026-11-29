@@ -1,11 +1,47 @@
-name: Deploy to Production
+name: Release & Deploy to Production
 
 on:
   push:
     branches: [master]
 
+# One release/deploy at a time; a newer push waits for the running one.
+concurrency:
+  group: production
+  cancel-in-progress: false
+
 jobs:
+  release:
+    # Computes the next version from Conventional Commits, updates
+    # CHANGELOG.md + package.json versions, tags vX.Y.Z and publishes a
+    # GitHub Release. Its own commit carries [skip ci], so it doesn't loop.
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci --ignore-scripts
+
+      - name: Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx semantic-release
+
   deploy:
+    needs: release
+    # Runs after release so the build picks up the new version, but a failed
+    # release must never block a production deploy.
+    if: ${{ !cancelled() }}
     runs-on: self-hosted
     steps:
       - name: Run deploy script
