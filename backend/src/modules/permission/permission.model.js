@@ -1,5 +1,7 @@
 import getDb from "../../config/postgres.js"
 
+const UPDATABLE_COLUMNS = ['module_menu_id', 'functionality'];
+
 class PermissionModel {
   async getAll(){
     const result = await getDb().query(`
@@ -161,18 +163,20 @@ class PermissionModel {
     return { permissions };
   }
 
-  async create(permission){
+  async create({ module_menu_id, functionality }) {
     const result = await getDb().query(`
-      INSERT INTO global_permissions (fuctionality, module_menu_id)
+      INSERT INTO global_permissions (functionality, module_menu_id)
       VALUES ($1, $2)
       RETURNING *
-      `, [permission.functionality, permission.module_menu_id]);
+      `, [functionality, module_menu_id]);
     return result.rows[0];
   }
 
   async update(id, fields) {
-    const key = Object.keys(fields);
-    const value = Object.values(fields);
+    // Column names are interpolated into SQL, so only known columns may pass.
+    const key = Object.keys(fields).filter((k) => UPDATABLE_COLUMNS.includes(k));
+    if (key.length === 0) return null;
+    const value = key.map((k) => fields[k]);
 
     const setClause = key.map((k, index) => `${k} = $${index + 1}`).join(', ');
 
