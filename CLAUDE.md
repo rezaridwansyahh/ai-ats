@@ -8,6 +8,12 @@ Fullstack ATS (Applicant Tracking System) with separate `backend/` and `frontend
 
 ## Commands
 
+### First-time setup
+```bash
+npm install                      # Repo root — REQUIRED once after cloning: installs the commit-msg hook (commitlint)
+```
+Team members push directly to `master` (no branch protection), and every push to `master` releases + deploys to production. The local hook is the only commit-message check on direct pushes, so make sure it is installed. Human-facing onboarding steps live in `README.md`.
+
 ### Backend
 ```bash
 cd backend && NODE_ENV=development node app.js      # Start dev server (port from .env, default 3000)
