@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.1.0...v1.1.1) (2026-11-29)
+
+### Bug Fixes
+
+* **ci:** read migration DB URL from the env file the backend loads ([8193ec5](https://github.com/rezaridwansyahh/ai-ats/commit/8193ec5096dff885c121038c3f6a75670264ef1f))
+
 ## [1.1.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.0.0...v1.1.0) (2026-11-29)
 
 ### Features
