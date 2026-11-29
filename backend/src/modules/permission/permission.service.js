@@ -3,7 +3,7 @@ import RoleModel from '../role/role.model.js';
 
 class PermissionService {
   async getAll() {
-    return await permission.getAll();
+    return await PermissionModel.getAll();
   }
 
   async getAllWithDetails() {
@@ -27,7 +27,15 @@ class PermissionService {
   }
 
   async create(module_menu_id, functionality) {
-    return await PermissionModel.create(module_menu_id, functionality);
+    if (!module_menu_id || !functionality) {
+      throw { status: 400, message: 'module_menu_id and functionality are required' };
+    }
+
+    try {
+      return await PermissionModel.create({ module_menu_id, functionality });
+    } catch (err) {
+      throw this.#mapDbError(err);
+    }
   }
 
   async update(id, fields) {
@@ -35,7 +43,12 @@ class PermissionService {
       throw { status: 400, message: 'No fields provided for update' };
     }
 
-    const updatedPermission = await PermissionModel.update(id, fields);
+    let updatedPermission;
+    try {
+      updatedPermission = await PermissionModel.update(id, fields);
+    } catch (err) {
+      throw this.#mapDbError(err);
+    }
     if (!updatedPermission) throw { status: 404, message: 'Permission not found' };
     return updatedPermission;
   }
@@ -44,7 +57,17 @@ class PermissionService {
     const permission = await PermissionModel.getById(id);
     if (!permission) throw { status: 404, message: 'Permission not found' };
 
-    return await Permission.delete(id);
+    return await PermissionModel.delete(id);
+  }
+
+  #mapDbError(err) {
+    if (err.code === '23505') {
+      return { status: 409, message: 'Permission already exists for this module menu' };
+    }
+    if (err.code === '23503') {
+      return { status: 400, message: 'module_menu_id does not exist' };
+    }
+    return err;
   }
 
   #groupByModuleMenu(rows) {
