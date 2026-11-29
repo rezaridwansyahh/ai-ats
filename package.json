@@ -1,6 +1,6 @@
 {
   "name": "ai-ats",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "description": "Myralix platform. This version is the product version, managed by semantic-release; do not edit it by hand.",
   "scripts": {

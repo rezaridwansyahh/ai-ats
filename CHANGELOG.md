@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.1.1...v1.2.0) (2026-11-29)
+
+### Features
+
+* **admin:** add changelog page for superadmin ([ab98c8e](https://github.com/rezaridwansyahh/ai-ats/commit/ab98c8eac8a1b316d3e27708cb5f7c767334e5cd))
+
 ## [1.1.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.1.0...v1.1.1) (2026-11-29)
 
 ### Bug Fixes
