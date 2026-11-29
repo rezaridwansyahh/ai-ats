@@ -81,6 +81,8 @@ API route prefixes:
 | `/api/seek` | platform/seek |
 | `/api/linkedin` | platform/linkedin |
 | `/api/cookies` | cookie |
+| `/api/app` | app (multi-app access for the signed-in user) |
+| `/api/changelog` | changelog (Super Admin: deployed version, releases from `CHANGELOG.md`, git commit history) |
 
 ### Frontend (React 19 + Vite 7 + Tailwind 4)
 - **UI library**: Shadcn UI (New York style, Radix primitives) — components in `src/components/ui/`

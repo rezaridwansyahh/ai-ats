@@ -9,6 +9,7 @@ const BREADCRUMB_MAP = {
   '/admin/dashboard': ['Platform', 'Dashboard'],
   '/admin/companies': ['Platform', 'Companies'],
   '/admin/roles':     ['Platform', 'Roles'],
+  '/admin/changelog': ['Platform', 'Changelog'],
 };
 
 export default function AdminDashboardLayout() {
