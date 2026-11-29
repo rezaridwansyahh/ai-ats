@@ -73,8 +73,10 @@ MIGRATIONS=(
   "029_multi_app.sql"
 )
 command -v psql > /dev/null || err "psql not found — install postgresql-client on this server."
-DB_URL=$(grep -E '^DATABASEURL=' "$ROOT_DIR/backend/.env" | head -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
-[ -n "$DB_URL" ] || err "DATABASEURL missing in backend/.env"
+# Same env file the backend loads (see backend/src/config/env.js).
+ENV_FILE="$ROOT_DIR/backend/.env.dev"
+DB_URL=$(grep -E '^DATABASEURL=' "$ENV_FILE" | head -1 | cut -d= -f2- | sed -e 's/^["'\'']//' -e 's/["'\'']$//')
+[ -n "$DB_URL" ] || err "DATABASEURL missing in $ENV_FILE"
 for m in "${MIGRATIONS[@]}"; do
   log "Applying $m..."
   psql "$DB_URL" -v ON_ERROR_STOP=1 -q -f "$ROOT_DIR/backend/src/db/migrations/$m"
