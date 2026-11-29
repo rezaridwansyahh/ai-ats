@@ -13,6 +13,12 @@ import Credit from "./pages/CreditAi"
 import Attendance from "./pages/Attendance"
 import AttendanceDashboard from "./pages/AttendanceDashboard"
 import AttendanceEvent from "./pages/AttendanceEvent"
+import AttendanceImport from "./pages/AttendanceImport"
+import AttendanceRekap from "./pages/AttendanceRekap"
+import AttendanceRekapDetail from "./pages/AttendanceRekapDetail"
+import AttendanceLeave from "./pages/AttendanceLeave"
+import LeavePortal from "./pages/LeavePortal"
+import AttendanceSetting from "./pages/AttendanceSetting"
 
 function ComingSoon() {
   return (
@@ -26,6 +32,9 @@ function App() {
   return (
     <>
       <Routes>
+        {/* public, no layout */}
+        <Route path="/portal/leave/:token" element={<LeavePortal />} />
+
         <Route element={<ModuleLayout />}>
           {/* People Hub */}
           <Route path="/" element={<Dashboard />} />
@@ -42,12 +51,12 @@ function App() {
           <Route path="/attendance" element={<Navigate to="/attendance/beranda" replace />} />
           <Route path="/attendance/beranda" element={<Attendance />} />
           <Route path="/attendance/dashboard" element={<AttendanceDashboard />} />
-          <Route path="/attendance/rekap" element={<ComingSoon />} />
-          <Route path="/attendance/rekap/:id" element={<ComingSoon />} />
-          <Route path="/attendance/cuti" element={<ComingSoon />} />
-          <Route path="/attendance/impor" element={<ComingSoon />} />
+          <Route path="/attendance/rekap" element={<AttendanceRekap />} />
+          <Route path="/attendance/rekap/:nik" element={<AttendanceRekapDetail />} />
+          <Route path="/attendance/cuti" element={<AttendanceLeave />} />
+          <Route path="/attendance/impor" element={<AttendanceImport />} />
           <Route path="/attendance/absen" element={<AttendanceEvent />} />
-          <Route path="/attendance/pengaturan" element={<ComingSoon />} />
+          <Route path="/attendance/pengaturan" element={<AttendanceSetting />} />
 
           <Route path="*" element={<ComingSoon />} />
         </Route>

@@ -4,6 +4,9 @@ import attendanceData from '../data/attendance.js';
 import modulesData from '../data/modules.js';
 import menusData from '../data/menus.js';
 import moduleMenuData from '../data/module_menu.js';
+import attendanceSettingsData from '../data/attendance_settings.js';
+import leaveRequestsData from '../data/leave_requests.js';
+import leaveBalancesData from '../data/leave_balances.js';
 
 const seed = async () => {
 
@@ -15,6 +18,9 @@ const seed = async () => {
     await client.query('DELETE FROM mapping_modules_menus');
     await client.query('DELETE FROM master_menus');
     await client.query('DELETE FROM master_modules');
+    await client.query('DELETE FROM attendance_setting');
+    await client.query('DELETE FROM leave_request');
+    await client.query('DELETE FROM leave_balance');
 
     for (const emp of employeesData) {
       await client.query(
@@ -51,6 +57,12 @@ const seed = async () => {
         [menu.id, menu.name]
       );
     }
+    for (const s of attendanceSettingsData) {
+      await client.query(
+        `INSERT INTO attendance_setting (key, value) VALUES ($1, $2)`,
+        [s.key, JSON.stringify(s.value)]
+      );
+    }
 
     // Rows are inserted in array order, so mapping ids follow the sidebar order.
     for (const mm of moduleMenuData) {
@@ -60,12 +72,28 @@ const seed = async () => {
       );
     }
 
+    for (const l of leaveRequestsData) {
+      await client.query(
+        `INSERT INTO leave_request (id, nik, jenis, tgl_mulai, tgl_selesai, alasan, status, token_expires_at, decided_at)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8::boolean THEN NOW() + INTERVAL '72 hours' END, $9)`,
+        [l.id, l.nik, l.jenis, l.tgl_mulai, l.tgl_selesai, l.alasan, l.status, l.status === 'Menunggu atasan', l.decided_at]
+      );
+    }
+
+    for (const b of leaveBalancesData) {
+      await client.query(
+        `INSERT INTO leave_balance (nik, tahun, terpakai_awal, penyesuaian, catatan)
+        VALUES ($1, $2, $3, $4, $5)`,
+        [b.nik, b.tahun, b.terpakai_awal, b.penyesuaian, b.catatan]
+      );
+}
+
     // Modules and menus are inserted with explicit ids, so move their sequences past them.
     await client.query(`SELECT setval(pg_get_serial_sequence('master_modules', 'id'), (SELECT MAX(id) FROM master_modules))`);
     await client.query(`SELECT setval(pg_get_serial_sequence('master_menus', 'id'), (SELECT MAX(id) FROM master_menus))`);
 
     await client.query('COMMIT');
-    console.log(`Seeded ${employeesData.length} employees, ${attendanceData.length} attendance rows, ${modulesData.length} modules, ${menusData.length} menus`);
+    console.log(`Seeded ${employeesData.length} employees, ${attendanceData.length} attendance rows, ${attendanceSettingsData.length} settings, ${modulesData.length} modules, ${menusData.length} menus`);
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
