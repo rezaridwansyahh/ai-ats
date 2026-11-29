@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useState } from 'react'
-import { Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { SidebarProvider, SidebarTrigger, SidebarInset } from '@/components/ui/sidebar'
 import { AppSidebar } from '@/components/layout/app-sidebar'
 import { Separator } from '@/components/ui/separator'
@@ -10,6 +10,11 @@ import GlobalSearch from '@/components/layout/GlobalSearch';
 import { ChevronRight, Bell } from 'lucide-react';
 
 import { CompanyProvider } from '@/features/company/context/CompanyProvider.jsx';
+import { useApps } from '@/hooks/useApps';
+import { getAppMeta } from '@/config/apps';
+import {
+  SMART_RECRUITMENT, appCodeForPath, getLastApp, setLastApp, isAppAccessible,
+} from '@/utils/apps';
 
 const BREADCRUMB_MAP = {
   '/dashboard':                  ['Workspace', 'Dashboard'],
@@ -29,6 +34,8 @@ const BREADCRUMB_MAP = {
 
 function resolveBreadcrumbs(pathname) {
   if (BREADCRUMB_MAP[pathname]) return BREADCRUMB_MAP[pathname]
+  const pathApp = appCodeForPath(pathname)
+  if (pathApp && pathApp !== SMART_RECRUITMENT) return [getAppMeta(pathApp).shortName, 'Overview']
   if (/^\/candidate-pipeline\/\d+$/.test(pathname)) return ['Workspace', 'Candidate Pipeline', 'Detail']
   if (pathname.startsWith('/selection/ai-screening/job/')) return ['Selection', 'AI Screening', 'Position']
   if (pathname.startsWith('/selection/ai-screening/candidate/')) return ['Selection', 'AI Screening', 'Candidate']
@@ -41,6 +48,15 @@ function resolveBreadcrumbs(pathname) {
 export default function DashboardLayout() {
   const location = useLocation();
   const navigate = useNavigate();
+  const { apps, error: appsError } = useApps();
+
+  // The URL decides the app; shared pages (Settings, Profile) stay in the
+  // app the user came from.
+  const pathApp = appCodeForPath(location.pathname);
+  const activeApp = pathApp ?? getLastApp() ?? SMART_RECRUITMENT;
+  useEffect(() => {
+    if (pathApp) setLastApp(pathApp);
+  }, [pathApp]);
 
   const [dynCrumb, setDynCrumb] = useState(null);
   const setBreadcrumb = useCallback((path, label) => {
@@ -56,10 +72,24 @@ export default function DashboardLayout() {
     breadcrumbs = [...breadcrumbs.slice(0, -1), dynCrumb.label]
   }
 
+  // Wait for app access before rendering anything that calls an app's API.
+  if (apps === null) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center text-sm text-muted-foreground">
+        {appsError || 'Loading…'}
+      </div>
+    );
+  }
+  if (pathApp && !isAppAccessible(apps, pathApp)) {
+    return <Navigate to="/apps" replace />;
+  }
+
+  const isRecruitment = activeApp === SMART_RECRUITMENT;
+
   return (
     <CompanyProvider>
       <SidebarProvider>
-        <AppSidebar />
+        <AppSidebar apps={apps} activeApp={activeApp} />
 
         <SidebarInset>
 
@@ -94,7 +124,7 @@ export default function DashboardLayout() {
             <div className="flex-1" />
 
 
-            <GlobalSearch />
+            {isRecruitment && <GlobalSearch />}
 
             {/* Notification bell */}
             <button className="relative h-8 w-8 flex items-center justify-center rounded-lg hover:bg-muted/60 transition-colors">
@@ -105,9 +135,11 @@ export default function DashboardLayout() {
           </header>
 
           {/* ── Pipeline bar — appears on every page ── */}
-          <div className="print:hidden">
-            <PipelineBar />
-          </div>
+          {isRecruitment && (
+            <div className="print:hidden">
+              <PipelineBar />
+            </div>
+          )}
 
           {/* ── Main content ── */}
           <main className="p-5 min-h-[calc(100vh-6.5rem)] print:p-0 print:min-h-0">

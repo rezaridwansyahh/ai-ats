@@ -8,6 +8,7 @@ import {
   setRolePermissions, getRolePermissions, getAllPermissions,
 } from '@/api/roles.api';
 import { hasPermission } from '@/utils/permissions';
+import { getMyApps } from '@/api/apps.api';
 
 import { RoleTable }        from '@/components/role-management/RoleTable';
 import { RoleFormDialog }   from '@/components/role-management/RoleFormDialog';
@@ -32,6 +33,7 @@ export default function RolesPermissionsSettings() {
   // ── Data ──────────────────────────────────────────────────────────────────
   const [roles,      setRoles]      = useState([]);
   const [allModules, setAllModules] = useState([]);
+  const [apps,       setApps]       = useState(null);
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState(null);
 
@@ -57,10 +59,21 @@ export default function RolesPermissionsSettings() {
     }
   }, []);
 
+  // Company app grants, so the editor can group modules by app and mark the
+  // ones the company doesn't own yet.
+  const fetchApps = useCallback(async () => {
+    try {
+      setApps(await getMyApps());
+    } catch (err) {
+      console.error('Failed to load apps:', err);
+    }
+  }, []);
+
   useEffect(() => {
     fetchRoles();
     fetchAllPermissions();
-  }, [fetchRoles, fetchAllPermissions]);
+    fetchApps();
+  }, [fetchRoles, fetchAllPermissions, fetchApps]);
 
   // ── Dialog state ──────────────────────────────────────────────────────────
   const [formOpen,     setFormOpen]     = useState(false);
@@ -118,7 +131,7 @@ export default function RolesPermissionsSettings() {
         <div>
           <h2 className="text-lg font-bold tracking-tight">Roles & Permissions</h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Manage roles and their module/menu permission sets.
+            Manage roles and their permissions. Any permission inside an app lets the role open that app.
           </p>
         </div>
         <div className="flex gap-2 shrink-0">
@@ -167,6 +180,7 @@ export default function RolesPermissionsSettings() {
         onOpenChange={setFormOpen}
         role={selectedRole}
         allModules={allModules}
+        apps={apps}
         onSubmit={handleCreateOrUpdate}
         loading={submitting}
       />

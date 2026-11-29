@@ -17,11 +17,13 @@ import {
   FileText, Search, Stethoscope, FileSignature, UserCheck,
   BarChart3, Brain, ShieldCheck, Megaphone, Users, Bell,
   ChevronDown, Sparkles, Mail, GitBranch, Activity, Workflow,
-  BookOpen,
+  BookOpen, CalendarClock,
 } from 'lucide-react';
 import { hasPermission } from '@/utils/permissions';
 import { useCompany } from '@/features/company/context/CompanyProvider';
 import { TenantCard, UserFooter } from '@/components/common';
+import { AppSwitcher } from '@/components/layout/AppSwitcher';
+import { SMART_RECRUITMENT, clearAppState, setLastApp } from '@/utils/apps';
 
 // ─────────────────────────────────────────────
 // Constants
@@ -53,6 +55,8 @@ const iconMap = {
   'Account':            Settings,
   'Integrations':       Package,
   'Settings':            Settings,
+  'People Overview':     Users,
+  'Attendance Overview': CalendarClock,
 };
 
 const sectionIconMap = {
@@ -61,6 +65,8 @@ const sectionIconMap = {
   'Offer & Onboard': Mail,
   'Insights':        BarChart3,
   'Settings':        Settings,
+  'People Hub':      Users,
+  'Attendance':      CalendarClock,
 };
 
 const DISPLAY_NAME_MAP = {
@@ -68,6 +74,8 @@ const DISPLAY_NAME_MAP = {
   'Source Candidate':   'Search & Outreach',
   'Search & Outreach':  'Search & Outreach',
   'Psych Assessment':   'Psychological Ass.',
+  'People Overview':     'Overview',
+  'Attendance Overview': 'Overview',
 };
 
 const routeMap = {
@@ -92,6 +100,8 @@ const routeMap = {
   'Background Check': '/selection/background-check',
   'Offer & Contract': '/selection/offer-contract',
   'Onboarding':        '/selection/onboarding',
+  'People Overview':   '/people',
+  'Attendance Overview': '/attendance',
 };
 
 // Maps a raw "module" name (as it appears in permissions data) to the
@@ -348,7 +358,7 @@ const FlatNavItem = ({ label, icon: Icon, active, soon, newBadge, onClick }) => 
 // AppSidebar
 // ─────────────────────────────────────────────
 
-export function AppSidebar() {
+export function AppSidebar({ apps, activeApp = SMART_RECRUITMENT }) {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -374,7 +384,15 @@ export function AppSidebar() {
     }
   }, []);
 
-  const sidebarItems = useSidebarStructure(permissions);
+  // Only the active app's modules, plus shared ones (app: null). Sessions
+  // from before multi-app have no `app` field and keep the old full list.
+  const appPermissions = useMemo(
+    () => permissions.filter((m) => m.app == null || m.app === activeApp),
+    [permissions, activeApp]
+  );
+  const isRecruitment = activeApp === SMART_RECRUITMENT;
+
+  const sidebarItems = useSidebarStructure(appPermissions);
 
   // Use static nav as fallback when permissions haven't loaded yet
   const navItems = sidebarItems.length > 0 ? sidebarItems : STATIC_NAV;
@@ -403,6 +421,7 @@ export function AppSidebar() {
     ['token', 'user', 'role', 'permissions', 'userData'].forEach(k =>
       localStorage.removeItem(k)
     );
+    clearAppState();
     navigate('/login');
   };
 
@@ -422,7 +441,7 @@ export function AppSidebar() {
   const canSeeDashboard           = hasPermission('Main', 'Dashboard', 'read');
   const canSeeCandidatePipeline   = hasPermission('Main', 'Candidate Pipeline', 'read');
   const canSeeReportCandidate     = hasPermission('Main', 'Report Candidate', 'read');
-  const canSeeMain                = canSeeDashboard || canSeeCandidatePipeline || canSeeReportCandidate;
+  const canSeeMain                = isRecruitment && (canSeeDashboard || canSeeCandidatePipeline || canSeeReportCandidate);
 
   return (
     <Sidebar>
@@ -430,6 +449,16 @@ export function AppSidebar() {
       {/* ── Header: logo mark + company ── */}
       <SidebarHeader className="p-0">
         <TenantCard company={company} tier="ENT" />
+        {apps?.length > 0 && (
+          <div className="px-2 pb-2">
+            <AppSwitcher
+              apps={apps}
+              activeCode={activeApp}
+              onSelect={(app) => { setLastApp(app.code); navigate(app.base_path); }}
+              onShowAll={() => navigate('/apps')}
+            />
+          </div>
+        )}
       </SidebarHeader>
 
       {/* ── Content ── */}
@@ -559,18 +588,22 @@ export function AppSidebar() {
         /> */}
 
         {/* PUNYA BAYU */}
-        <FlatNavItem
-          label="Reports"
-          icon={BarChart3}
-          active={location.pathname.startsWith('/selection/report')}
-          onClick={() => navigate('/selection/report')}
-        />
-        <FlatNavItem
-          label="User Guide"
-          icon={BookOpen}
-          active={location.pathname.startsWith('/user-guide')}
-          onClick={() => navigate('/user-guide')}
-        />
+        {isRecruitment && (
+          <>
+            <FlatNavItem
+              label="Reports"
+              icon={BarChart3}
+              active={location.pathname.startsWith('/selection/report')}
+              onClick={() => navigate('/selection/report')}
+            />
+            <FlatNavItem
+              label="User Guide"
+              icon={BookOpen}
+              active={location.pathname.startsWith('/user-guide')}
+              onClick={() => navigate('/user-guide')}
+            />
+          </>
+        )}
         <FlatNavItem
           label="Settings"
           icon={Settings}

@@ -33,6 +33,8 @@ DROP TABLE IF EXISTS cv_upload_batch CASCADE;
 DROP TABLE IF EXISTS master_skill_alias CASCADE;
 DROP TABLE IF EXISTS core_company CASCADE;
 DROP TABLE IF EXISTS company_setting CASCADE;
+DROP TABLE IF EXISTS company_application_form CASCADE;
+DROP TABLE IF EXISTS candidate_external_assessment CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_linkedin CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_seek CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_sourcing CASCADE;
@@ -49,7 +51,9 @@ DROP TABLE IF EXISTS cookies;
 DROP TABLE IF EXISTS master_users CASCADE;
 DROP TABLE IF EXISTS master_roles CASCADE;
 DROP TABLE IF EXISTS mapping_users_roles CASCADE;
+DROP TABLE IF EXISTS mapping_company_apps CASCADE;
 DROP TABLE IF EXISTS master_modules CASCADE;
+DROP TABLE IF EXISTS master_apps CASCADE;
 DROP TABLE IF EXISTS master_menus CASCADE;
 DROP TABLE IF EXISTS mapping_modules_menus CASCADE;
 DROP TABLE IF EXISTS global_permissions CASCADE;
@@ -124,6 +128,7 @@ DROP TYPE IF EXISTS negotiation_initiator_type CASCADE;
 DROP TYPE IF EXISTS document_type_enum CASCADE;
 DROP TYPE IF EXISTS match_rescore_status_type CASCADE;
 DROP TYPE IF EXISTS question_type_enum CASCADE;
+DROP TYPE IF EXISTS app_status_type CASCADE;
 
 -- Create ENUM type
 CREATE TYPE status_type AS ENUM ('Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked');
@@ -154,6 +159,7 @@ CREATE TYPE contract_type_enum AS ENUM ('PKWT', 'PKWTT'); -- PKWT = Fixed-term, 
 CREATE TYPE negotiation_initiator_type AS ENUM ('candidate', 'recruiter');
 CREATE TYPE document_type_enum AS ENUM ('offer', 'contract');
 CREATE TYPE match_rescore_status_type AS ENUM ('idle', 'running', 'done', 'failed');
+CREATE TYPE app_status_type AS ENUM ('active', 'coming_soon');
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
@@ -248,9 +254,36 @@ CREATE TABLE mapping_users_roles (
   UNIQUE (user_id, role_id)
 );
 
+-- Apps sold under one login (Smart Recruitment, People Hub, Attendance
+-- Intelligence). An app is a group of master_modules.
+CREATE TABLE master_apps (
+  id SERIAL PRIMARY KEY,
+  code VARCHAR(50) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  description TEXT,
+  icon VARCHAR(50),            -- Lucide icon name
+  base_path VARCHAR(100) NOT NULL, -- where the app picker tile navigates
+  status app_status_type NOT NULL DEFAULT 'active',
+  sort_order INTEGER NOT NULL DEFAULT 0
+);
+
+-- Apps a superadmin has granted to a company. Inside the company, a role
+-- reaches an app through its permissions on that app's modules.
+CREATE TABLE mapping_company_apps (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  app_id INTEGER NOT NULL REFERENCES master_apps(id) ON DELETE CASCADE,
+  granted_by INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
+  granted_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (company_id, app_id)
+);
+CREATE INDEX idx_mapping_company_apps_app ON mapping_company_apps (app_id);
+
 CREATE TABLE master_modules (
   id SERIAL PRIMARY KEY,
-  name VARCHAR(100) NOT NULL
+  name VARCHAR(100) NOT NULL,
+  -- NULL = shared module (Settings) shown in every app
+  app_id INTEGER REFERENCES master_apps(id) ON DELETE SET NULL
 );
 
 CREATE TABLE master_menus (

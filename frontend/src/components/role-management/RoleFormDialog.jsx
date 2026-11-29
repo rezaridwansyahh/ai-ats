@@ -6,7 +6,10 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input }  from '@/components/ui/input';
 import { Label }  from '@/components/ui/label';
-import { Plus, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Plus, X, Lock, Layers } from 'lucide-react';
+import { getAppMeta } from '@/config/apps';
+import { groupModulesByApp } from '@/utils/apps';
 
 // Functionality badge colours
 const FUNC_COLORS = {
@@ -22,6 +25,7 @@ export function RoleFormDialog({
   onOpenChange,
   role,           
   allModules,     
+  apps,           // company app grants from /app/me; used for grouping only
   onSubmit,
   loading,
 }) {
@@ -76,6 +80,87 @@ export function RoleFormDialog({
     const readPerm = permissions.find(p => p.functionality === 'read');
     if(!readPerm) return;
     togglePermission(readPerm.id);
+  };
+
+  const groups = groupModulesByApp(allModules, apps, (code) => getAppMeta(code).shortName);
+  const groupHasSelection = (modules) =>
+    modules.some((mod) => mod.menus.some((menu) => menu.permissions.some((p) => selected.has(p.id))));
+
+  const renderModule = (mod) => (
+    <div key={mod.id}>
+      <div className="px-4 py-1.5 text-xs font-semibold text-muted-foreground">
+        {mod.name}
+      </div>
+      {mod.menus.map(menu => {
+        const readPerm = menu.permissions.find(p => p.functionality === 'read');
+        const readChecked = readPerm ? selected.has(readPerm.id) : false;
+        return (
+          <div key={menu.id} className="px-4 py-2 flex items-center gap-3 hover:bg-muted/20">
+            <input
+              type="checkbox"
+              title="Toggle Read access for this menu"
+              className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
+              checked={readChecked}
+              onChange={() => toggleMenuRead(menu.permissions)}
+              disabled={!readPerm}
+            />
+            <span className="text-sm w-40 shrink-0">{menu.name}</span>
+            <div className="flex flex-wrap gap-2">
+              {menu.permissions.map(perm => (
+                <label key={perm.id} className="flex items-center gap-1 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
+                    checked={selected.has(perm.id)}
+                    onChange={() => togglePermission(perm.id)}
+                  />
+                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${FUNC_COLORS[perm.functionality] ?? 'bg-muted text-muted-foreground'}`}>
+                    {perm.functionality}
+                  </span>
+                </label>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+
+  const renderGroup = ({ key, app, modules }) => {
+    const { icon: AppIcon } = app ? getAppMeta(app.code) : { icon: Layers };
+    // Modules of an app the company doesn't own can't take effect, so they
+    // are not offered. Existing selections inside it are left untouched.
+    const locked = app && !app.granted;
+    const hasAccess = !app || groupHasSelection(modules);
+
+    return (
+      <div key={key}>
+        <div className="px-4 py-2 bg-muted/50 flex items-center gap-2">
+          <AppIcon className={`h-4 w-4 shrink-0 ${locked ? 'text-muted-foreground' : 'text-primary'}`} />
+          <span className={`text-sm font-semibold ${locked ? 'text-muted-foreground' : 'text-foreground'}`}>
+            {app ? app.name : 'Shared'}
+          </span>
+          {app?.status === 'coming_soon' && (
+            <Badge variant="outline" className="text-[10px] px-2 py-0">Coming soon</Badge>
+          )}
+          <span className="ml-auto text-[11px] text-muted-foreground">
+            {!app
+              ? 'Used by every app'
+              : locked
+                ? 'Not available for your company'
+                : hasAccess ? 'Role can open this app' : 'No access'}
+          </span>
+        </div>
+        {locked ? (
+          <div className="px-4 py-3 flex items-center gap-2 text-xs text-muted-foreground">
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            Your company doesn&apos;t have {app.name} yet. Contact the platform admin to enable it.
+          </div>
+        ) : (
+          modules.map(renderModule)
+        )}
+      </div>
+    );
   };
 
   const handleSubmit = async (e) => {
@@ -170,51 +255,13 @@ export function RoleFormDialog({
           {/* Permissions */}
           <div className="flex flex-col gap-2 flex-1 overflow-hidden">
             <Label>Permissions</Label>
-            <div className="border rounded-md overflow-y-auto flex-1 max-h-64 divide-y">
+            <div className="border rounded-md overflow-y-auto flex-1 max-h-80 divide-y">
               {allModules.length === 0 ? (
                 <p className="p-4 text-sm text-muted-foreground text-center">
                   Loading permissions…
                 </p>
               ) : (
-                allModules.map(mod => (
-                  <div key={mod.id}>
-                    <div className="px-4 py-2 bg-muted/50 font-semibold text-sm">
-                      {mod.name}
-                    </div>
-                    {mod.menus.map(menu => {
-                      const readPerm = menu.permissions.find(p => p.functionality === 'read');
-                      const readChecked = readPerm ? selected.has(readPerm.id) : false;
-                      return (
-                        <div key={menu.id} className="px-4 py-2 flex items-center gap-3 hover:bg-muted/20">
-                          <input
-                            type="checkbox"
-                            title="Toggle Read access for this menu"
-                            className="h-4 w-4 rounded border-input accent-primary cursor-pointer"
-                            checked={readChecked}
-                            onChange={() => toggleMenuRead(menu.permissions)}
-                            disabled={!readPerm}
-                          />
-                          <span className="text-sm w-40 shrink-0">{menu.name}</span>
-                          <div className="flex flex-wrap gap-2">
-                            {menu.permissions.map(perm => (
-                              <label key={perm.id} className="flex items-center gap-1 cursor-pointer">
-                                <input
-                                  type="checkbox"
-                                  className="h-3.5 w-3.5 rounded border-input accent-primary cursor-pointer"
-                                  checked={selected.has(perm.id)}
-                                  onChange={() => togglePermission(perm.id)}
-                                />
-                                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${FUNC_COLORS[perm.functionality] ?? 'bg-muted text-muted-foreground'}`}>
-                                  {perm.functionality}
-                                </span>
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))
+                groups.map(renderGroup)
               )}
             </div>
             <p className="text-xs text-muted-foreground">

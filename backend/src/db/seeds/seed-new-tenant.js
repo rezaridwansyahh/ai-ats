@@ -57,6 +57,14 @@ async function run() {
       console.log(`+ Created company "${COMPANY.name}" (id=${companyId})`);
     }
 
+    // 1b. Default app grant — every new company starts with Smart Recruitment.
+    await db.query(
+      `INSERT INTO mapping_company_apps (company_id, app_id)
+       SELECT $1, id FROM master_apps WHERE code = 'smart-recruitment'
+       ON CONFLICT (company_id, app_id) DO NOTHING`,
+      [companyId]
+    );
+
     // 2. Role — master_roles has no UNIQUE(name), so look up manually.
     let roleRes = await db.query('SELECT id FROM master_roles WHERE name = $1', [ROLE.name]);
     let roleId;

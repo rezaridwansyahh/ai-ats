@@ -2,6 +2,8 @@ import getDb from '../../config/postgres.js';
 
 // Bootstrap-only data — 1 real company, 1 real admin user.
 import finalCompanyData from '../data/final_company.js';
+import appsData from '../data/apps.js';
+import { companyAppsFor } from '../data/company_apps.js';
 import finalUserData, { finalUserRoles } from '../data/final_user.js';
 
 // Structural / reference data — shared with the full dummy seed, kept as-is.
@@ -54,6 +56,8 @@ const finalSeed = async () => {
     await getDb().query('DELETE FROM mapping_modules_menus');
     await getDb().query('DELETE FROM master_menus');
     await getDb().query('DELETE FROM master_modules');
+    await getDb().query('DELETE FROM mapping_company_apps');
+    await getDb().query('DELETE FROM master_apps');
     await getDb().query('DELETE FROM mapping_users_roles');
     await getDb().query('DELETE FROM master_roles');
     await getDb().query('DELETE FROM master_users');
@@ -65,6 +69,21 @@ const finalSeed = async () => {
         `INSERT INTO core_company (id, name, slug, description, email, website, logo_url)
          VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [c.id, c.name, c.slug, c.description, c.email, c.website, c.logo_url]
+      );
+    }
+
+    // 0b. apps + default grant (Smart Recruitment for every company)
+    for (const app of appsData) {
+      await getDb().query(
+        `INSERT INTO master_apps (id, code, name, description, icon, base_path, status, sort_order)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [app.id, app.code, app.name, app.description, app.icon, app.base_path, app.status, app.sort_order]
+      );
+    }
+    for (const ca of companyAppsFor(finalCompanyData)) {
+      await getDb().query(
+        `INSERT INTO mapping_company_apps (id, company_id, app_id) VALUES ($1, $2, $3)`,
+        [ca.id, ca.company_id, ca.app_id]
       );
     }
 
@@ -97,8 +116,8 @@ const finalSeed = async () => {
     // 3. modules
     for (const module of modulesData) {
       await getDb().query(
-        `INSERT INTO master_modules (id, name) VALUES ($1, $2)`,
-        [module.id, module.name]
+        `INSERT INTO master_modules (id, name, app_id) VALUES ($1, $2, $3)`,
+        [module.id, module.name, module.app_id]
       );
     }
 

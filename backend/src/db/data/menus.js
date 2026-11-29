@@ -33,4 +33,9 @@ export default [
   { id: 25, name: 'Account' },
   { id: 27, name: 'Budget' }, // AI Budget Settings (Task 6.12b)
   { id: 28, name: 'Company' }, // Company profile self-service (PUT /company/me)
+
+  // People Hub / Attendance entry menus. Names must stay unique across apps:
+  // the sidebar routes by menu name.
+  { id: 29, name: 'People Overview' },
+  { id: 30, name: 'Attendance Overview' },
 ];

@@ -1,5 +1,6 @@
 // src/api/axios.js
 import axios from "axios"
+import { appCodeForPath } from "@/utils/apps"
 
 const api = axios.create({
   baseURL: `${import.meta.env.VITE_API_BASE_URL || "http://localhost:3000"}/portal/api`,
@@ -43,6 +44,17 @@ api.interceptors.response.use(
   (error) => {
     if (error.response?.status === 401) {
       handleExpired();
+    }
+
+    // The company lost access to an app mid-session. Only leave the page when
+    // it belongs to that app — a shared page (Settings) may call another
+    // app's API and should just show its own error.
+    if (error.response?.status === 403 && error.response.data?.code === 'APP_NOT_GRANTED') {
+      const path = window.location.pathname.replace(/^\/portal/, '') || '/';
+      if (appCodeForPath(path) === error.response.data.app) {
+        localStorage.removeItem('apps');
+        window.location.href = '/portal/apps';
+      }
     }
 
     // Task 6.12: Budget exceeded error (Payment Required)
