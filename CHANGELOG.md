@@ -1,0 +1,8 @@
+# Changelog
+
+## [1.1.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.0.0...v1.1.0) (2026-11-29)
+
+### Features
+
+* add multi-app platform with per-company app grants ([2407f35](https://github.com/rezaridwansyahh/ai-ats/commit/2407f35a923dba2854910f39697f9a60bb047fbd))
+* show app version in the sidebar and login page ([4078401](https://github.com/rezaridwansyahh/ai-ats/commit/40784017c8a364720650401ddf7dd7110c9b82bc))
