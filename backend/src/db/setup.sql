@@ -1263,9 +1263,16 @@ CREATE TABLE master_assessment(
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- candidate_assessment_id's FK is added further below, once
+-- candidate_assessment itself exists (this table is created first in file
+-- order). assessment_id stays a real column here, not collapsed onto the
+-- parent — a candidate can have more than one result row under the same
+-- candidate_assessment (e.g. a separate Insights result alongside their
+-- main battery), so "which battery this particular result is for" can't
+-- be derived from the parent alone.
 CREATE TABLE core_applicant_assessment(
   id SERIAL PRIMARY KEY,
-  candidate_id  INTEGER NOT NULL REFERENCES master_candidate(id) ON DELETE CASCADE,
+  candidate_assessment_id INTEGER NOT NULL,
   assessment_id INT REFERENCES master_assessment(id),
   status assessment_status_type NOT NULL DEFAULT 'in_progress',
   results JSONB NOT NULL, -- HASIL LENGKAP (raw data + detail scoring)
@@ -1285,9 +1292,9 @@ CREATE TABLE core_applicant_assessment(
   assessment_date DATE NOT NULL DEFAULT   CURRENT_DATE,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  UNIQUE (candidate_id, assessment_id)
+  UNIQUE (candidate_assessment_id, assessment_id)
 );
-CREATE INDEX idx_applicant_assessment ON core_applicant_assessment(candidate_id);
+CREATE INDEX idx_applicant_assessment ON core_applicant_assessment(candidate_assessment_id);
 CREATE INDEX idx_assessment_date      ON core_applicant_assessment(assessment_date);
 CREATE INDEX idx_assessment_type      ON core_applicant_assessment(assessment_id);
 
@@ -1386,6 +1393,10 @@ CREATE TABLE candidate_assessment (
 CREATE INDEX idx_ca_job      ON candidate_assessment (job_id);
 CREATE INDEX idx_ca_company  ON candidate_assessment (company_id);
 CREATE INDEX idx_ca_decision ON candidate_assessment (decision);
+
+ALTER TABLE core_applicant_assessment
+  ADD CONSTRAINT core_applicant_assessment_candidate_assessment_id_fkey
+  FOREIGN KEY (candidate_assessment_id) REFERENCES candidate_assessment(id) ON DELETE CASCADE;
 
 -- external candidate assessment detailed
 CREATE TABLE candidate_external_assessment (

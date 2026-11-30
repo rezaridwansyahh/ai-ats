@@ -1,6 +1,6 @@
 # Candidate Assessment — Decision-Parent Migration
 
-**Status:** Phase 1 complete — Phase 2 not started
+**Status:** Phase 1 and Phase 2 complete
 **Module:** Assessment (internal batteries + external third-party path)
 
 ---
@@ -163,21 +163,54 @@ decision already recorded on it.
 Run with `npm test` (backend) or `node --test test/assessment/candidate-assessment.test.js`
 directly.
 
+## STEP 8 — Repoint `core_applicant_assessment` (internal battery results)
+
+`core_applicant_assessment` previously pointed directly at `master_candidate`,
+with no `job_id` and no connection to `candidate_assessment` at all.
+
+Turned out smaller than first estimated: `master_candidate` is already 1:1
+with `job_id` (one row per job application), so every **read** method
+(`getByParticipantAndAssessment`, `getLatestByParticipantAssessment`,
+`getActiveByParticipantAssessment`, `getByParticipantId`, `getForUpdate`)
+keeps its exact same `(candidate_id, assessment_id)` signature — only the
+`FROM`/`WHERE` inside each query changes to go through `candidate_assessment`.
+`getForUpdate` locks only the result row (`FOR UPDATE OF caa`), not the
+shared parent row other flows may need to touch concurrently.
+
+Only `create` has real new logic: it resolves `job_id`/`company_id` from
+`master_candidate`/`core_job` using the `candidate_id` it already receives,
+calls `assessmentModel.findOrCreateCandidateAssessment(...)` to get-or-create
+the parent, then inserts using `candidate_assessment_id`. Its own public
+signature is unchanged.
+
+**Net result: zero changes to `assessment-battery-result.service.js`,
+`portal-assessment.service.js`, or `battery-pregen.service.js`** — confined
+entirely to `assessment-battery-result.model.js`, plus the table migration
+itself (`030_core_applicant_assessment.sql` + `setup.sql`).
+
+**One design correction made while checking real data before migrating**:
+the original plan assumed `assessment_id` could move entirely onto
+`candidate_assessment` and be dropped from `core_applicant_assessment` as
+redundant. Checking actual dev data first caught that this was wrong — one
+candidate had two legitimate result rows under the same job application
+(an Insights result and a separate Battery A result). A candidate can have
+more than one result under one `candidate_assessment` parent, so
+`assessment_id` **stays** on `core_applicant_assessment` (it answers "which
+battery is *this specific result* for," which the parent can't answer on
+its own) and the new uniqueness constraint is `(candidate_assessment_id,
+assessment_id)` — a direct repoint of the original `(candidate_id,
+assessment_id)` constraint, not a tightening of it. The parent's own
+`assessment_id` stays what it was always meant to be: the one battery a
+job is configured to use for advancing the stage, which is informational
+at the parent level, not a second source of truth for individual results.
+
+Verified against live data: both of that candidate's results still resolve
+correctly and independently after the migration, and the full `startAttempt`
+flow was exercised live through the real, unmodified service.
+
 ---
 
 ## NOT DONE
-
-**`core_applicant_assessment` (internal battery results) is untouched.**
-It still points directly at `master_candidate`, with no `job_id` and no
-connection to `candidate_assessment` at all. Its real owner,
-`assessment-battery-result.service.js`, has a live `startAttempt`/`submit`
-flow (the actual test-taking UI) built entirely around `(candidate_id,
-assessment_id)` with `FOR UPDATE` row-locking — repointing it means adding
-`job_id` to that flow (available already via `assessment_sessions.job_id`,
-just not threaded through yet) and rewriting several of
-`assessment-battery-result.model.js`'s lookup methods. Deferred as its own
-piece of work given the size and because it touches a live flow with no
-existing test coverage.
 
 **No side-effect case for "Assessment" in `advanceBulk`/`addStage` yet.**
 Advancing a candidate into the Assessment stage still creates nothing
