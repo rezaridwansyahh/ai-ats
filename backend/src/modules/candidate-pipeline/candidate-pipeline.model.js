@@ -391,7 +391,7 @@ class CandidatePipeline {
     return result.rows[0];
   }
 
-static async getNotificationContext(candidate_id) {
+  static async getNotificationContext(candidate_id) {
     const result = await getDb().query(`
       SELECT c.name AS candidate_name,
             a.email AS candidate_email,

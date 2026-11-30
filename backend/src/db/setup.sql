@@ -1427,10 +1427,13 @@ CREATE INDEX idx_ca_job      ON candidate_assessment (job_id);
 CREATE INDEX idx_ca_company  ON candidate_assessment (company_id);
 CREATE INDEX idx_ca_decision ON candidate_assessment (decision);
 
+<<<<<<< HEAD
 ALTER TABLE core_applicant_assessment
   ADD CONSTRAINT core_applicant_assessment_candidate_assessment_id_fkey
   FOREIGN KEY (candidate_assessment_id) REFERENCES candidate_assessment(id) ON DELETE CASCADE;
 
+=======
+>>>>>>> 086709f (new: crud for candidate_assessment)
 -- external candidate assessment detailed
 CREATE TABLE candidate_external_assessment (
   id                      SERIAL PRIMARY KEY,
