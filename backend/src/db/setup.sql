@@ -1367,21 +1367,35 @@ CREATE TABLE assessment_sessions(
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE candidate_external_assessment (
+-- Unified decision info for external and internal assessment.
+CREATE TABLE candidate_assessment (
   id              SERIAL PRIMARY KEY,
   candidate_id    INTEGER NOT NULL REFERENCES master_candidate(id) ON DELETE CASCADE,
   job_id          INTEGER NOT NULL REFERENCES core_job(id) ON DELETE CASCADE,
   company_id      INTEGER REFERENCES core_company(id) ON DELETE CASCADE,
-  assessment_url  TEXT NOT NULL,
-  status          VARCHAR(20) NOT NULL DEFAULT 'pending',  -- pending | sent | decided
-  sent_at         TIMESTAMPTZ,
-  sent_by         INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
-  decision        VARCHAR(20),                             -- advance | hold | reject
+  assessment_id   INTEGER REFERENCES master_assessment(id),
+  status          VARCHAR(20) NOT NULL DEFAULT 'pending',
+  decision        VARCHAR(20),                              -- advance | hold | reject
+  decision_reason TEXT,
   decided_at      TIMESTAMPTZ,
   decided_by      INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (candidate_id, job_id)
+);
+CREATE INDEX idx_ca_job      ON candidate_assessment (job_id);
+CREATE INDEX idx_ca_company  ON candidate_assessment (company_id);
+CREATE INDEX idx_ca_decision ON candidate_assessment (decision);
+
+-- external candidate assessment detailed
+CREATE TABLE candidate_external_assessment (
+  id                      SERIAL PRIMARY KEY,
+  candidate_assessment_id INTEGER NOT NULL UNIQUE REFERENCES candidate_assessment(id) ON DELETE CASCADE,
+  assessment_url          TEXT NOT NULL,
+  sent_at                 TIMESTAMPTZ,
+  sent_by                 INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
+  created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ── Interview Pack ──────────────────────────────────────────────────────────

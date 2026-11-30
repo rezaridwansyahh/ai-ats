@@ -107,6 +107,68 @@ class AssessmentModel {
     );
     return result.rows;
   }
+
+  async getJobBattery(job_id) {
+    const result = await getDb().query(
+      `SELECT id, assessment_battery FROM core_job WHERE id = $1`,
+      [job_id]
+    );
+    return result.rows[0] || null;
+  }
+
+  async getMasterAssessmentById(id) {
+    const result = await getDb().query(
+      `SELECT id, assessment_code, name, description, duration_minutes, is_active
+       FROM master_assessment WHERE id = $1`,
+      [id]
+    );
+    return result.rows[0] || null;
+  }
+
+  // ─── candidate_assessment (decision-parent row for the Assessment stage,
+  // same role candidate_screening/candidate_interview play for their stages)
+  // ───────────────────────────────────────────────────────────────────────
+
+  async findOrCreateCandidateAssessment({ candidate_id, job_id, company_id, assessment_id = null }) {
+    const result = await getDb().query(`
+      INSERT INTO candidate_assessment (candidate_id, job_id, company_id, assessment_id, status)
+      VALUES ($1, $2, $3, $4, 'pending')
+      ON CONFLICT (candidate_id, job_id) DO UPDATE SET updated_at = NOW()
+      RETURNING *
+    `, [candidate_id, job_id, company_id, assessment_id]);
+    return result.rows[0];
+  }
+
+  async getCandidateAssessmentById(id) {
+    const result = await getDb().query(`SELECT * FROM candidate_assessment WHERE id = $1`, [id]);
+    return result.rows[0];
+  }
+
+  async getCandidateAssessmentByCandidateJob(candidate_id, job_id) {
+    const result = await getDb().query(
+      `SELECT * FROM candidate_assessment WHERE candidate_id = $1 AND job_id = $2`,
+      [candidate_id, job_id]
+    );
+    return result.rows[0];
+  }
+
+  async setCandidateAssessmentStatus(id, status) {
+    const result = await getDb().query(
+      `UPDATE candidate_assessment SET status = $2, updated_at = NOW() WHERE id = $1 RETURNING *`,
+      [id, status]
+    );
+    return result.rows[0];
+  }
+
+  async recordCandidateAssessmentDecision(id, { decision, decision_reason, decided_by }) {
+    const result = await getDb().query(`
+      UPDATE candidate_assessment
+      SET decision = $2, decision_reason = $3, status = 'decided', decided_at = NOW(), decided_by = $4, updated_at = NOW()
+      WHERE id = $1
+      RETURNING *
+    `, [id, decision, decision_reason || null, decided_by]);
+    return result.rows[0];
+  }
 }
 
 export default new AssessmentModel();

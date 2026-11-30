@@ -13,6 +13,7 @@ import {
   generateBatteryReport,
   withResolvedAiStatus,
 } from '../assessment-ai/battery-pregen.service.js';
+import { ASSESSMENT_ID_BY_BATTERY } from '../assessment-battery.constants.js';
 import logger from '../../../shared/utils/logger.js';
 
 const BATTERY_BY_ASSESSMENT_ID = { 1: 'A', 2: 'B', 3: 'C', 4: 'D', 5: 'I', 6: 'T' };
@@ -102,8 +103,6 @@ async function composeAuthoritativeResults({ assessment_id, result_id, clientByS
 // table's battery_type ENUM still allows only A/B/C/D, so HR can't generate Insights invites
 // via /api/session. Kandidat takes Insights via the Asesmen menu (standalone), then HR
 // views the result row in the Selection → Report → Score & Decide flow.
-const ASSESSMENT_ID_BY_BATTERY = { A: 1, B: 2, C: 3, D: 4, I: 5, T: 6 };
-
 function scoreCognitive(items, answers) {
   const graded = answers.map((a) => {
     const q = items[a.index];
