@@ -426,10 +426,17 @@ class ScreeningService {
     }
 
     // addStage always moves the candidate to the NEXT stage, so only an
-    // advance may call it. Hold and reject keep the candidate where they are.
+    // advance may call it. Hold and reject keep the candidate where they are;
+    // reject also flags that stage as failed in the pipeline.
     let updateStage = null;
     if (decision === 'advance') {
       updateStage = await CandidatePipelineService.addStage(existing.candidate_id, existing.latest_stage, decision);
+    } else if (decision === 'reject') {
+      updateStage = await CandidatePipelineService.rejectStage(existing.candidate_id, {
+        category: 'Screening & Matching',
+        source: 'screening',
+        reason: decision_reason || null,
+      });
     }
     const updateDecision = await screeningModel.setScreeningDecision({
       screening_id, decision, decision_reason, decided_by,
