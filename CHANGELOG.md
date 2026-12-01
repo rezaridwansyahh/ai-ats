@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.2.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.2.0...v1.2.1) (2026-12-01)
+
+### Bug Fixes
+
+* **ci:** install ai_lab deps and health-check backend on deploy ([f3c62b6](https://github.com/rezaridwansyahh/ai-ats/commit/f3c62b66acafcdee7f24fdf5b0cea4ebda570a76))
+
 ## [1.2.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.1.1...v1.2.0) (2026-11-29)
 
 ### Features
