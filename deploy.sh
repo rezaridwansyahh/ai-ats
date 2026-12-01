@@ -37,6 +37,22 @@ check_syntax() {
   log "$label — syntax OK."
 }
 
+# pm2 reports "online" even when an ESM app failed to load, so check that the
+# app really answers HTTP. Any status below 500 counts (401/404 are fine).
+wait_for_http() {
+  local url="$1" label="$2" tries="${3:-30}" code i
+  log "$label — waiting for $url..."
+  for ((i = 1; i <= tries; i++)); do
+    code=$(curl -s -o /dev/null -m 5 -w '%{http_code}' "$url" || true)
+    if [[ "$code" =~ ^[1-4][0-9][0-9]$ ]]; then
+      log "$label — healthy (HTTP $code)."
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
 restart_node_process() {
   local dir="$1" label="$2" logfile="$3"
   local pid
@@ -88,8 +104,18 @@ info "========== PORTAL BACKEND =========="
 log "Installing dependencies..."
 cd "$ROOT_DIR/backend" && npm install --production
 check_syntax "$ROOT_DIR/backend" "Portal backend"
+# The portal backend imports routers from ai_lab/backend (src/shared/ai-lab.js),
+# which resolve packages from their own node_modules.
+log "Installing AI Lab backend dependencies..."
+cd "$ROOT_DIR/ai_lab/backend" && npm install --omit=dev
+check_syntax "$ROOT_DIR/ai_lab/backend" "AI Lab backend"
+cd "$ROOT_DIR/backend"
 log "Restarting pm2..."
 pm2 restart ats-backend
+if ! wait_for_http "http://localhost:3000/api/" "Portal backend"; then
+  pm2 logs ats-backend --err --nostream --lines 30 || true
+  err "Portal backend is not responding on port 3000 — see the log above."
+fi
 if pm2 describe ats-worker > /dev/null 2>&1; then
   log "Restarting worker..."
   pm2 restart ats-worker
