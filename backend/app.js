@@ -4,6 +4,7 @@ import express from "express";
 import cors from 'cors';
 import { Router } from 'express';
 
+import mountAiLab from "./src/shared/ai-lab.js";
 import cookies from "./src/modules/account/cookie.route.js";
 import linkedin from "./src/modules/platform/linkedin/linkedin.route.js"
 import auth from "./src/modules/auth/auth.route.js"
@@ -94,6 +95,7 @@ app.use(cors({
 // permission, module, menu, company, app, company-usage, setting) and the
 // tokenless candidate portals are left open.
 const smartRecruitment = requireApp('smart-recruitment');
+mountAiLab(api);
 
 api.use("/auth", auth);
 api.use("/cookies", smartRecruitment, cookies);

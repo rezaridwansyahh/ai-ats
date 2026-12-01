@@ -1,5 +1,6 @@
-import { Routes, Route, Navigate } from "react-router-dom"
+import { Routes, Route, Navigate, Outlet } from "react-router-dom"
 import { Toaster } from "@/components/ui/sonner"
+
 import ModuleLayout from "./components/layout/ModuleLayout"
 import Dashboard from "./pages/Dashboard"
 import Karyawan from "./pages/Karyawan"
@@ -28,6 +29,16 @@ function ComingSoon() {
   )
 }
 
+const embedded = window.self !== window.top
+
+function EmbedLayout() {
+  return (
+    <div className="p-6">
+      <Outlet />
+    </div>
+  )
+}
+
 function App() {
   return (
     <>
@@ -35,7 +46,7 @@ function App() {
         {/* public, no layout */}
         <Route path="/portal/leave/:token" element={<LeavePortal />} />
 
-        <Route element={<ModuleLayout />}>
+        <Route element={embedded ? <EmbedLayout /> : <ModuleLayout />}>
           {/* People Hub */}
           <Route path="/" element={<Dashboard />} />
           <Route path="/karyawan" element={<Karyawan />} />

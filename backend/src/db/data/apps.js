@@ -27,7 +27,7 @@ export default [
     description: 'Central employee records and HR data management.',
     icon: 'Users',
     base_path: '/people',
-    status: 'coming_soon',
+    status: 'active',
     sort_order: 2,
   },
   {

@@ -17,7 +17,7 @@ import {
   FileText, Search, Stethoscope, FileSignature, UserCheck,
   BarChart3, Brain, ShieldCheck, Megaphone, Users, Bell,
   ChevronDown, Sparkles, Mail, GitBranch, Activity, Workflow,
-  BookOpen, CalendarClock,
+  BookOpen, CalendarClock, Upload, ScanLine,
 } from 'lucide-react';
 import { hasPermission } from '@/utils/permissions';
 import { useCompany } from '@/features/company/context/CompanyProvider';
@@ -57,6 +57,14 @@ const iconMap = {
   'Settings':            Settings,
   'People Overview':     Users,
   'Attendance Overview': CalendarClock,
+
+  'Employees':           Users,
+  'Workforce Dashboard': BarChart3,
+  'Reminders':           Bell,
+  'Excel Import':        Upload,
+  'Document Scan':       ScanLine,
+  'People Settings':     Settings,
+  'AI Credits':          Sparkles,
 };
 
 const sectionIconMap = {
@@ -76,6 +84,15 @@ const DISPLAY_NAME_MAP = {
   'Psych Assessment':   'Psychological Ass.',
   'People Overview':     'Overview',
   'Attendance Overview': 'Overview',
+
+  'People Overview':     'Beranda',
+  'Employees':           'Karyawan',
+  'Workforce Dashboard': 'Dashboard',
+  'Reminders':           'Pengingat',
+  'Excel Import':        'Impor Excel',
+  'Document Scan':       'Scan Dokumen',
+  'People Settings':     'Pengaturan',
+  'AI Credits':          'Kredit AI',
 };
 
 const routeMap = {
@@ -102,7 +119,21 @@ const routeMap = {
   'Onboarding':        '/selection/onboarding',
   'People Overview':   '/people',
   'Attendance Overview': '/attendance',
+
+  'People Overview':     '/people/beranda',
+  'Employees':           '/people/karyawan',
+  'Workforce Dashboard': '/people/dashboard',
+  'Reminders':           '/people/pengingat',
+  'Excel Import':        '/people/impor',
+  'Document Scan':       '/people/scan',
+  'People Settings':     '/people/pengaturan',
+  'AI Credits':          '/people/kredit',
 };
+
+const PEOPLE_HUB_MENU_ORDER = [
+  'People Overview', 'Employees', 'Workforce Dashboard', 'Reminders',
+  'Excel Import', 'Document Scan', 'People Settings', 'AI Credits',
+];
 
 // Maps a raw "module" name (as it appears in permissions data) to the
 // human-facing section label shown in the sidebar. Extend as new modules
@@ -192,6 +223,11 @@ const useSidebarStructure = (permissions) => {
       });
     });
 
+    const hub = bySection['People Hub'];
+    if (hub) {
+      const rank = (m) => (PEOPLE_HUB_MENU_ORDER.indexOf(m) === -1 ? 999 : PEOPLE_HUB_MENU_ORDER.indexOf(m));
+      hub.menus.sort((x, y) => rank(x) - rank(y));
+    }
     return Object.values(bySection).sort((a, b) => {
       // Sort menus within "Selection" section
       if (a.sectionLabel === 'Selection') {
