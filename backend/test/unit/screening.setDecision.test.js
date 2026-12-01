@@ -5,7 +5,7 @@ import { src } from './helpers/ai-mocks.js';
 // setDecision only talks to the screening model and the pipeline service;
 // everything else screening.service imports is stubbed so nothing reaches
 // Postgres, OpenAI or SMTP.
-const state = { screening: null, addStageCalls: [], decisionWrites: [] };
+const state = { screening: null, addStageCalls: [], rejectCalls: [], decisionWrites: [] };
 
 const screeningModel = {
   async getScreeningById() { return state.screening; },
@@ -19,6 +19,10 @@ const CandidatePipelineService = {
   async addStage(candidate_id, job_stage_id, decision) {
     state.addStageCalls.push({ candidate_id, job_stage_id, decision });
     return { stage: { job_stage_id: job_stage_id + 1 } };
+  },
+  async rejectStage(candidate_id, opts) {
+    state.rejectCalls.push({ candidate_id, ...opts });
+    return { id: 1, decision: { status: 'failed' } };
   },
 };
 
@@ -51,6 +55,7 @@ describe('screeningService.setDecision', () => {
   beforeEach(() => {
     state.screening = screeningRow();
     state.addStageCalls.length = 0;
+    state.rejectCalls.length = 0;
     state.decisionWrites.length = 0;
   });
 
@@ -62,22 +67,26 @@ describe('screeningService.setDecision', () => {
     assert.ok(result.updateStage);
   });
 
-  test('reject records the decision without moving the candidate', async () => {
-    const result = await screeningService.setDecision({
+  test('reject flags the screening stage as failed without moving the candidate', async () => {
+    await screeningService.setDecision({
       screening_id: 10, decision: 'reject', decision_reason: 'missing core skills', company_id: 1,
     });
 
     assert.equal(state.addStageCalls.length, 0);
+    assert.deepEqual(state.rejectCalls, [{
+      candidate_id: 7, category: 'Screening & Matching', source: 'screening', reason: 'missing core skills',
+    }]);
     assert.equal(state.decisionWrites[0].decision, 'reject');
     assert.equal(state.decisionWrites[0].decision_reason, 'missing core skills');
-    assert.equal(result.updateStage, null);
   });
 
-  test('hold records the decision without moving the candidate', async () => {
-    await screeningService.setDecision({ screening_id: 10, decision: 'hold', company_id: 1 });
+  test('hold records the decision without touching the pipeline', async () => {
+    const result = await screeningService.setDecision({ screening_id: 10, decision: 'hold', company_id: 1 });
 
     assert.equal(state.addStageCalls.length, 0);
+    assert.equal(state.rejectCalls.length, 0);
     assert.equal(state.decisionWrites[0].decision, 'hold');
+    assert.equal(result.updateStage, null);
   });
 
   test('a held candidate can still be advanced', async () => {
@@ -97,6 +106,7 @@ describe('screeningService.setDecision', () => {
         (err) => err.status === 409,
       );
       assert.equal(state.addStageCalls.length, 0);
+      assert.equal(state.rejectCalls.length, 0);
       assert.equal(state.decisionWrites.length, 0);
     });
   }
