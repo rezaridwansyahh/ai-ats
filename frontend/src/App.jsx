@@ -65,6 +65,7 @@ import AdminChangelog from "./pages/AdminChangelog"
 import { RequireSuperAdmin } from "./components/auth/RequireSuperAdmin"
 import AppPickerPage from "./pages/AppPicker"
 import AppComingSoonPage from "./pages/AppComingSoon"
+import PeopleHubPage from "./pages/PeopleHub"
 
 function App() {
   return (
@@ -145,7 +146,7 @@ function App() {
         <Route path="/selection/onboarding/:onboardingId" element={<OnboardingPage />} />
 
         {/* People Hub and Attendance Intelligence are granted but not built yet */}
-        <Route path="/people/*" element={<AppComingSoonPage code="people-hub" />} />
+        <Route path="/people/*" element={<PeopleHubPage />} />
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}

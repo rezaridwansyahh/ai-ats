@@ -33,4 +33,12 @@ export default [
   // adding rows anywhere else would renumber every permission after them.
   { id: 29, module_id: 7, menu_id: 29 }, // People Hub → People Overview
   { id: 30, module_id: 8, menu_id: 30 }, // Attendance → Attendance Overview
+  
+  { id: 31, module_id: 7, menu_id: 31 }, // People Hub → Employees
+  { id: 32, module_id: 7, menu_id: 32 }, // People Hub → Workforce Dashboard
+  { id: 33, module_id: 7, menu_id: 33 }, // People Hub → Reminders
+  { id: 34, module_id: 7, menu_id: 34 }, // People Hub → Excel Import
+  { id: 35, module_id: 7, menu_id: 35 }, // People Hub → Document Scan
+  { id: 36, module_id: 7, menu_id: 36 }, // People Hub → People Settings
+  { id: 37, module_id: 7, menu_id: 37 }, // People Hub → AI Credits
 ];

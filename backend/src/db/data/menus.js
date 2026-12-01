@@ -38,4 +38,12 @@ export default [
   // the sidebar routes by menu name.
   { id: 29, name: 'People Overview' },
   { id: 30, name: 'Attendance Overview' },
+
+  { id: 31, name: 'Employees' },
+  { id: 32, name: 'Workforce Dashboard' },
+  { id: 33, name: 'Reminders' },
+  { id: 34, name: 'Excel Import' },
+  { id: 35, name: 'Document Scan' },
+  { id: 36, name: 'People Settings' },
+  { id: 37, name: 'AI Credits' },
 ];
