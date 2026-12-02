@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS reminder_review CASCADE;
 DROP TABLE IF EXISTS leave_request CASCADE;
 DROP TABLE IF EXISTS leave_balance CASCADE;
 DROP TABLE IF EXISTS attendance_import CASCADE;
@@ -16,8 +17,8 @@ DROP TABLE IF EXISTS master_employee CASCADE;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
 
 CREATE TABLE employee_import (
-  id         SERIAL PRIMARY KEY,
-  file_name  VARCHAR(255) NOT NULL,
+  id SERIAL PRIMARY KEY,
+  file_name VARCHAR(255) NOT NULL,
   created_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
@@ -46,18 +47,27 @@ CREATE TABLE master_employee (
 );
 
 CREATE TABLE employee_ai_summary (
-  employee_id  INTEGER PRIMARY KEY REFERENCES master_employee(id) ON DELETE CASCADE,
-  summary      TEXT NOT NULL,
+  employee_id INTEGER PRIMARY KEY REFERENCES master_employee(id) ON DELETE CASCADE,
+  summary TEXT NOT NULL,
   generated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE employee_change (
-  id          SERIAL PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
-  import_id   INTEGER REFERENCES employee_import(id) ON DELETE SET NULL,
-  old_value   JSONB NOT NULL,
-  new_value   JSONB NOT NULL,
-  changed_at  TIMESTAMP NOT NULL DEFAULT NOW()
+  import_id INTEGER REFERENCES employee_import(id) ON DELETE SET NULL,
+  old_value JSONB NOT NULL,
+  new_value JSONB NOT NULL,
+  changed_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE reminder_review (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
+  jenis VARCHAR(20) NOT NULL CHECK (jenis IN ('kontrak', 'percobaan')),
+  due_date DATE NOT NULL,
+  reviewed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE (employee_id, jenis, due_date)
 );
 
 CREATE TABLE master_modules (
