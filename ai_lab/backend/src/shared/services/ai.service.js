@@ -159,6 +159,53 @@ ${JSON.stringify(columns, null, 2)}`;
     }
     return out;
   }
+
+  async draftSupervisorReminders(groups, batasJawaban) {
+    const input = groups.map((g, i) => ({ key: String(i), ...g }));
+
+    const prompt = `Kamu adalah asisten HR. Tulis draf pesan singkat dari HR kepada tiap atasan tentang kontrak anggota timnya yang perlu keputusan. Kembalikan JSON STRICT saja (tanpa prosa, tanpa markdown):
+
+{ "drafts": [ { "key": string, "message": string } ] }
+
+Aturan:
+- Satu draf untuk setiap "key" pada data; salin "key" persis.
+- Bahasa Indonesia, sopan dan profesional, teks biasa (tanpa markdown), tanpa baris subjek.
+- Buka dengan "Halo <nama depan atasan>,", lalu satu kalimat bahwa berikut kontrak anggota tim yang perlu keputusan.
+- Tulis tiap karyawan sebagai satu baris: "• <nama> (<jabatan>) — <status>, berakhir <berakhir>". Tambahkan " (sudah lewat)" jika kondisi "sudah lewat".
+- Salin nama, jabatan, status, dan tanggal persis seperti pada data. Jangan menambah, menghapus, atau menebak orang, tanggal, maupun informasi lain.
+- Tutup dengan permintaan kabar rekomendasi perpanjang/tidak sebelum ${batasJawaban}, lalu "Terima kasih."
+
+DATA:
+${JSON.stringify(input, null, 2)}`;
+
+    const response = await complete({
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_object' },
+      temperature: 0.2,
+    });
+
+    let parsed;
+    try {
+      parsed = JSON.parse(response.choices[0]?.message?.content || '{}');
+    } catch {
+      throw { status: 502, message: 'AI returned an unreadable answer, please try again' };
+    }
+
+    const byKey = new Map(
+      (Array.isArray(parsed.drafts) ? parsed.drafts : [])
+        .filter((d) => d && typeof d.message === 'string')
+        .map((d) => [String(d.key), d.message.trim()])
+    );
+
+    // Never trust the model: a draft that drops someone or changes a date is rejected.
+    return input.map((g) => {
+      const message = byKey.get(g.key);
+      const complete = message && g.karyawan.every((k) => message.includes(k.nama) && message.includes(k.berakhir));
+      if (!complete) throw { status: 502, message: 'AI returned an incomplete draft, please try again' };
+      return message;
+    });
+  }
+
 }
 
 export default new AIService();
