@@ -16,6 +16,7 @@ import attendanceRekap from './src/modules/attendance-rekap/attendance-rekap.rou
 import leave from './src/modules/leave/leave.route.js';
 import portalLeave from './src/modules/portal-leave/portal-leave.route.js';
 import reminder from './src/modules/reminder/reminder.route.js';
+import setting from './src/modules/setting/setting.route.js';
 
 const app = express();
 const api = Router();
@@ -40,6 +41,7 @@ api.use('/attendance-rekap', attendanceRekap);
 api.use('/leave', leave);
 api.use('/portal-leave', portalLeave);
 api.use('/reminder', reminder);
+api.use('/setting', setting);
 
 app.use('/api', api);
 
