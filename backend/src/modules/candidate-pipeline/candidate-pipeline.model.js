@@ -529,7 +529,101 @@ static async getNotificationContext(candidate_id) {
     }
   }
 
-  static async 
+  // A rejection is stored on the candidate_stages row for the candidate's
+  // current stage as decision.status = 'failed' (details under
+  // decision.rejection). latest_stage is never moved, so the pipeline keeps
+  // showing where the candidate stopped. `category` must match the current
+  // stage's category; otherwise nothing is written and null is returned, so a
+  // late reject from an earlier stage can't flag the stage the candidate has
+  // since moved on to.
+  static async markCurrentStageFailed(candidate_id, category, rejection) {
+    const client = await getDb().connect();
+    try {
+      await client.query('BEGIN');
+
+      const current = await client.query(`
+        SELECT mc.latest_stage, rsc.name AS category
+          FROM master_candidate mc
+          JOIN job_stage js ON js.id = mc.latest_stage
+          JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
+         WHERE mc.id = $1
+         FOR UPDATE OF mc
+      `, [candidate_id]);
+      const stage = current.rows[0];
+      if (!stage || stage.category !== category) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const failedJson = JSON.stringify({ status: 'failed', rejection });
+      const updated = await client.query(`
+        UPDATE candidate_stages
+           SET decision = decision || $3::jsonb,
+               updated_at = NOW()
+         WHERE id = (
+           SELECT id FROM candidate_stages
+            WHERE candidate_id = $1 AND job_stage_id = $2
+            ORDER BY created_at DESC, id DESC
+            LIMIT 1
+         )
+        RETURNING *
+      `, [candidate_id, stage.latest_stage, failedJson]);
+
+      let row = updated.rows[0];
+      if (!row) {
+        // Candidates placed straight into their first stage have no
+        // candidate_stages row for it yet.
+        const inserted = await client.query(`
+          INSERT INTO candidate_stages (candidate_id, job_stage_id, decision)
+          VALUES ($1, $2, $3::jsonb)
+          RETURNING *
+        `, [candidate_id, stage.latest_stage, failedJson]);
+        row = inserted.rows[0];
+      }
+
+      await client.query('COMMIT');
+      return row;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  // Undoes markCurrentStageFailed for the current stage, when it belongs to
+  // `category`. Returns the number of rows cleared (0 when not rejected).
+  static async clearCurrentStageFailure(candidate_id, category) {
+    const result = await getDb().query(`
+      UPDATE candidate_stages cs
+         SET decision = cs.decision - 'status' - 'rejection',
+             updated_at = NOW()
+        FROM master_candidate mc
+        JOIN job_stage js ON js.id = mc.latest_stage
+        JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
+       WHERE mc.id = $1
+         AND rsc.name = $2
+         AND cs.candidate_id = mc.id
+         AND cs.job_stage_id = mc.latest_stage
+         AND cs.decision->>'status' = 'failed'
+      RETURNING cs.id
+    `, [candidate_id, category]);
+    return result.rowCount;
+  }
+
+  static async isRejectedAtCurrentStage(candidate_id) {
+    const result = await getDb().query(`
+      SELECT EXISTS (
+        SELECT 1
+          FROM master_candidate mc
+          JOIN candidate_stages cs
+            ON cs.candidate_id = mc.id AND cs.job_stage_id = mc.latest_stage
+         WHERE mc.id = $1
+           AND cs.decision->>'status' = 'failed'
+      ) AS rejected
+    `, [candidate_id]);
+    return result.rows[0].rejected;
+  }
 
   static async getProgress(candidate_id) {
     const result = await getDb().query(`
@@ -573,12 +667,14 @@ static async getNotificationContext(candidate_id) {
                   ELSE
                       jsonb_build_object('process', NULL)
               END AS process,
-              CASE 
-                  WHEN cst.id IS NULL THEN 'locked'
-                  WHEN cst.decision->>'status' = 'passed' THEN 'completed'
-                  WHEN cst.decision->>'status' = 'in_progress' THEN 'current'
+              -- Position relative to latest_stage, not the stored decision:
+              -- candidate_stages rows record arrival at a stage, and the only
+              -- status ever written to them is 'failed' (a rejection).
+              CASE
                   WHEN cst.decision->>'status' = 'failed' THEN 'rejected'
-                  ELSE 'pending'
+                  WHEN rs.id = cd.latest_stage THEN 'current'
+                  WHEN rs.stage_order < cur.stage_order THEN 'completed'
+                  ELSE 'locked'
               END AS stage_status
           FROM candidate_data cd
           LEFT JOIN core_job_template cjt ON cjt.job_id = cd.job_id 
@@ -590,6 +686,7 @@ static async getNotificationContext(candidate_id) {
               END
           )
           LEFT JOIN recruitment_stage_category rsc ON rsc.id = rs.stage_type_id
+          LEFT JOIN job_stage cur ON cur.id = cd.latest_stage
           LEFT JOIN core_job cj ON cj.id = cd.job_id
           LEFT JOIN candidate_stages cst ON cst.job_stage_id = rs.id AND cst.candidate_id = cd.id
           LEFT JOIN master_applicant ma ON ma.id = cd.applicant_id
