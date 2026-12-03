@@ -63,6 +63,57 @@ class InterviewModel {
     return interview;
   }
 
+  // Bulk version of ensureInterviewForCandidate — same end state (a
+  // candidate_interview row with round 1 created and current_round_id
+  // linked) for the whole batch, but a fixed ~3-4 queries total instead of
+  // up to 6 per candidate.
+  async ensureInterviewsForCandidatesBulk(candidate_ids, job_id, company_id) {
+    const db = getDb();
+
+    const upserted = await db.query(`
+      INSERT INTO candidate_interview (candidate_id, job_id, company_id, status, round)
+      SELECT unnest($1::int[]), $2, $3, 'setup', 1
+      ON CONFLICT (candidate_id, job_id) DO UPDATE SET updated_at = NOW()
+      RETURNING id, current_round_id
+    `, [candidate_ids, job_id, company_id || null]);
+
+    const needsRound = upserted.rows.filter((r) => !r.current_round_id).map((r) => r.id);
+    if (needsRound.length === 0) return;
+
+    const inserted = await db.query(`
+      INSERT INTO interview_round (interview_id, round_number, status)
+      SELECT unnest($1::int[]), 1, 'setup'
+      ON CONFLICT (interview_id, round_number) DO NOTHING
+      RETURNING id, interview_id
+    `, [needsRound]);
+
+    const roundByInterview = new Map(inserted.rows.map((r) => [r.interview_id, r.id]));
+
+    // Rare fallback: a round already existed for some of these (just wasn't
+    // linked via current_round_id yet) — ON CONFLICT DO NOTHING means the
+    // insert above returned nothing for those, so fetch their existing
+    // round id here instead.
+    const stillMissing = needsRound.filter((id) => !roundByInterview.has(id));
+    if (stillMissing.length > 0) {
+      const existingRounds = await db.query(
+        `SELECT id, interview_id FROM interview_round WHERE interview_id = ANY($1::int[]) AND round_number = 1`,
+        [stillMissing]
+      );
+      for (const r of existingRounds.rows) roundByInterview.set(r.interview_id, r.id);
+    }
+
+    const interviewIds = [...roundByInterview.keys()];
+    if (interviewIds.length === 0) return;
+    const roundIds = interviewIds.map((id) => roundByInterview.get(id));
+
+    await db.query(`
+      UPDATE candidate_interview ci
+      SET current_round_id = v.round_id, updated_at = NOW()
+      FROM (SELECT unnest($1::int[]) AS interview_id, unnest($2::int[]) AS round_id) v
+      WHERE ci.id = v.interview_id
+    `, [interviewIds, roundIds]);
+  }
+
   // Returns the interview_round row the candidate_interview is currently
   // pointed at. Should always exist once ensureInterviewForCandidate has run.
   async getActiveRound(interview_id) {
@@ -751,6 +802,24 @@ class InterviewModel {
     } finally {
       client.release();
     }
+  }
+
+  // Pipeline-initiated bulk reject (candidate-pipeline rejectBulk) — mirrors
+  // a stage-level rejection onto the Interview domain row so decideCandidate's
+  // 'rejected' state and the pipeline's rejection agree. Fixed single query.
+  async rejectInterviewsBulk(candidate_ids, job_id, { reject_reason = null, reject_note = null, decided_by = null } = {}) {
+    await getDb().query(
+      `UPDATE candidate_interview
+          SET decision      = 'rejected',
+              reject_reason = $3,
+              reject_note   = $4,
+              decided_by    = $5,
+              decided_at    = NOW(),
+              status        = 'done',
+              updated_at    = NOW()
+        WHERE candidate_id = ANY($1::int[]) AND job_id = $2`,
+      [candidate_ids, job_id, reject_reason, reject_note, decided_by]
+    );
   }
 
   async resetDecision(job_id, candidateInterviewId) {

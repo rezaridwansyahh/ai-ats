@@ -37,6 +37,18 @@ class BackgroundCheckModel {
     return inserted.rows[0];
   }
 
+  // Bulk version of getByCandidateId's insert path — one statement for the
+  // whole batch via unnest(), not a loop. Unlike getByCandidateId, this
+  // doesn't need an existence check first: ON CONFLICT DO NOTHING already
+  // makes it a no-op for candidates that already have a row.
+  async ensureBgChecksForCandidatesBulk(candidate_ids, job_id, company_id) {
+    await getDb().query(`
+      INSERT INTO candidate_bg (candidate_id, job_id, company_id, status)
+      SELECT unnest($1::int[]), $2, $3, 'claims'
+      ON CONFLICT (candidate_id, job_id) DO NOTHING
+    `, [candidate_ids, job_id, company_id || null]);
+  }
+
   async getBgById(bg_id) {
     const result = await getDb().query(`
       SELECT
@@ -196,6 +208,25 @@ class BackgroundCheckModel {
     `, [bg_id, verdict, JSON.stringify(verdict_note || null), decided_by || null]);
 
     return result.rows[0] || null;
+  }
+
+  // Pipeline-initiated bulk reject (candidate-pipeline rejectBulk) — mirrors
+  // a stage-level rejection onto the Background Check domain row, same
+  // terminal shape as saveVerdict('fail') but without the pipeline-advance
+  // side effect (that only applies to pass/pass_with_concerns). Fixed single query.
+  async rejectBgChecksBulk(candidate_ids, job_id, { verdict_note = null, decided_by = null } = {}) {
+    await getDb().query(`
+      UPDATE candidate_bg
+      SET
+        verdict           = 'fail',
+        verdict_note      = $3::jsonb,
+        decided_by        = $4,
+        decided_at        = NOW(),
+        status            = 'done',
+        status_changed_at = NOW(),
+        updated_at        = NOW()
+      WHERE candidate_id = ANY($1::int[]) AND job_id = $2
+    `, [candidate_ids, job_id, JSON.stringify(verdict_note || null), decided_by]);
   }
 
   async archive(bg_id, archived_reason) {

@@ -35,6 +35,7 @@ DROP TABLE IF EXISTS core_company CASCADE;
 DROP TABLE IF EXISTS company_setting CASCADE;
 DROP TABLE IF EXISTS company_application_form CASCADE;
 DROP TABLE IF EXISTS candidate_external_assessment CASCADE;
+DROP TABLE IF EXISTS candidate_assessment CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_linkedin CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_seek CASCADE;
 DROP TABLE IF EXISTS mapping_applicant_sourcing CASCADE;
@@ -1427,13 +1428,10 @@ CREATE INDEX idx_ca_job      ON candidate_assessment (job_id);
 CREATE INDEX idx_ca_company  ON candidate_assessment (company_id);
 CREATE INDEX idx_ca_decision ON candidate_assessment (decision);
 
-<<<<<<< HEAD
 ALTER TABLE core_applicant_assessment
   ADD CONSTRAINT core_applicant_assessment_candidate_assessment_id_fkey
   FOREIGN KEY (candidate_assessment_id) REFERENCES candidate_assessment(id) ON DELETE CASCADE;
 
-=======
->>>>>>> 086709f (new: crud for candidate_assessment)
 -- external candidate assessment detailed
 CREATE TABLE candidate_external_assessment (
   id                      SERIAL PRIMARY KEY,

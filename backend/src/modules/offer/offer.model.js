@@ -186,6 +186,18 @@ class OfferModel {
     return result.rows[0].id;
   }
 
+  // Bulk version of createOffer — one statement for the whole batch via
+  // unnest(), always 'draft'/'PKWTT' same as the single-candidate path.
+  // ON CONFLICT DO NOTHING: a candidate who already has an offer for this
+  // job is left untouched, not duplicated.
+  async createOffersBulk(candidate_ids, job_id, company_id, position_title, created_by) {
+    await getDb().query(`
+      INSERT INTO candidate_offer (candidate_id, job_id, company_id, position_title, contract_type, offer_status, created_by)
+      SELECT unnest($1::int[]), $2, $3, $4, 'PKWTT'::contract_type_enum, 'draft', $5
+      ON CONFLICT (candidate_id, job_id) DO NOTHING
+    `, [candidate_ids, job_id, company_id, position_title || null, created_by || null]);
+  }
+
   // Create compensation
   async createCompensation(data) {
     const query = `
@@ -265,6 +277,16 @@ class OfferModel {
     `;
 
     await getDb().query(query, [offer_id, status, JSON.stringify(metadata)]);
+  }
+
+  // Pipeline-initiated bulk reject (candidate-pipeline rejectBulk) — mirrors
+  // a stage-level rejection onto the Offer domain row. Fixed single query.
+  async rejectOffersBulk(candidate_ids, job_id) {
+    await getDb().query(`
+      UPDATE candidate_offer
+      SET offer_status = 'rejected', rejected_at = NOW(), updated_at = NOW()
+      WHERE candidate_id = ANY($1::int[]) AND job_id = $2
+    `, [candidate_ids, job_id]);
   }
 
   async markOfferExpired(offer_id) {

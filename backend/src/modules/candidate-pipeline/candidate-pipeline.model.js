@@ -453,6 +453,42 @@ class CandidatePipeline {
       return result.rows;
     }
 
+  // Single candidate's job_id/company_id/job_title — used by addStage's
+  // Offering & Contract side-effect, which needs company_id to create the
+  // candidate_offer row and job_title as its default position_title.
+  static async getJobAndCompanyForCandidate(candidate_id) {
+    const result = await getDb().query(
+      `SELECT mc.job_id, cj.company_id, cj.job_title
+         FROM master_candidate mc
+         JOIN core_job cj ON cj.id = mc.job_id
+        WHERE mc.id = $1`,
+      [candidate_id]
+    );
+    return result.rows[0] || null;
+  }
+
+  // Batch version of the eligibility check advanceBulk/rejectBulk both
+  // need: for every candidate_id, is it actually in this job, what's its
+  // current latest_stage, and has it already been rejected there (per
+  // markCurrentStageFailed's decision.status = 'failed' convention) — the
+  // same stage-drift + already-rejected guard advanceBulk already used
+  // inline, now shared so rejectBulk doesn't have to duplicate it.
+  static async getCandidateStagesForBulk(candidate_ids, job_id) {
+    const result = await getDb().query(
+      `SELECT mc.id, mc.latest_stage,
+              EXISTS (
+                SELECT 1 FROM candidate_stages cs
+                 WHERE cs.candidate_id = mc.id
+                   AND cs.job_stage_id = mc.latest_stage
+                   AND cs.decision->>'status' = 'failed'
+              ) AS rejected
+         FROM master_candidate mc
+        WHERE mc.id = ANY($1::int[]) AND mc.job_id = $2`,
+      [candidate_ids, job_id]
+    );
+    return result.rows;
+  }
+
   static async getCurrentStages(candidate_id) {
     const result = await getDb().query(`
       SELECT s.id,
@@ -583,6 +619,85 @@ class CandidatePipeline {
 
       await client.query('COMMIT');
       return row;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  // Batched version of markCurrentStageFailed — same semantics (merge into
+  // the most recent candidate_stages row for the candidate's CURRENT stage,
+  // insert one if none exists yet, never touch latest_stage, silently skip
+  // anyone whose current stage category no longer matches), but a fixed
+  // ~3 queries total instead of one round trip per candidate.
+  static async markCurrentStageFailedBulk(candidate_ids, category, rejection) {
+    const client = await getDb().connect();
+    try {
+      await client.query('BEGIN');
+
+      const current = await client.query(`
+        SELECT mc.id AS candidate_id, mc.latest_stage, rsc.name AS category
+          FROM master_candidate mc
+          JOIN job_stage js ON js.id = mc.latest_stage
+          JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
+         WHERE mc.id = ANY($1::int[])
+         FOR UPDATE OF mc
+      `, [candidate_ids]);
+
+      const found = new Map(current.rows.map((r) => [r.candidate_id, r]));
+      const eligible = [];
+      const skipped = [];
+      for (const id of candidate_ids) {
+        const row = found.get(id);
+        if (!row) {
+          skipped.push({ candidate_id: id, reason: 'candidate not found' });
+        } else if (row.category !== category) {
+          skipped.push({ candidate_id: id, reason: 'stage changed since selection' });
+        } else {
+          eligible.push(id);
+        }
+      }
+
+      if (eligible.length === 0) {
+        await client.query('COMMIT');
+        return { rejected: [], skipped };
+      }
+
+      const failedJson = JSON.stringify({ status: 'failed', rejection });
+
+      // Merge into each eligible candidate's most recent candidate_stages
+      // row, one statement for the whole batch.
+      const updated = await client.query(`
+        UPDATE candidate_stages cs
+           SET decision = cs.decision || $2::jsonb,
+               updated_at = NOW()
+          FROM (
+            SELECT DISTINCT ON (candidate_id) id, candidate_id
+              FROM candidate_stages
+             WHERE candidate_id = ANY($1::int[])
+             ORDER BY candidate_id, created_at DESC, id DESC
+          ) latest
+         WHERE cs.id = latest.id
+        RETURNING cs.candidate_id
+      `, [eligible, failedJson]);
+
+      // Candidates placed straight into their first stage have no
+      // candidate_stages row yet — insert one for whoever the UPDATE above
+      // didn't touch, using their own latest_stage from the lock query.
+      const updatedIds = new Set(updated.rows.map((r) => r.candidate_id));
+      const needsInsert = eligible.filter((id) => !updatedIds.has(id));
+      if (needsInsert.length > 0) {
+        const stageIds = needsInsert.map((id) => found.get(id).latest_stage);
+        await client.query(`
+          INSERT INTO candidate_stages (candidate_id, job_stage_id, decision)
+          SELECT unnest($1::int[]), unnest($2::int[]), $3::jsonb
+        `, [needsInsert, stageIds, failedJson]);
+      }
+
+      await client.query('COMMIT');
+      return { rejected: eligible, skipped };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
