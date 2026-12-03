@@ -1296,9 +1296,16 @@ CREATE TABLE master_assessment(
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
+-- candidate_assessment_id's FK is added further below, once
+-- candidate_assessment itself exists (this table is created first in file
+-- order). assessment_id stays a real column here, not collapsed onto the
+-- parent — a candidate can have more than one result row under the same
+-- candidate_assessment (e.g. a separate Insights result alongside their
+-- main battery), so "which battery this particular result is for" can't
+-- be derived from the parent alone.
 CREATE TABLE core_applicant_assessment(
   id SERIAL PRIMARY KEY,
-  candidate_id  INTEGER NOT NULL REFERENCES master_candidate(id) ON DELETE CASCADE,
+  candidate_assessment_id INTEGER NOT NULL,
   assessment_id INT REFERENCES master_assessment(id),
   status assessment_status_type NOT NULL DEFAULT 'in_progress',
   results JSONB NOT NULL, -- HASIL LENGKAP (raw data + detail scoring)
@@ -1318,9 +1325,9 @@ CREATE TABLE core_applicant_assessment(
   assessment_date DATE NOT NULL DEFAULT   CURRENT_DATE,
   created_at TIMESTAMP NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
-  UNIQUE (candidate_id, assessment_id)
+  UNIQUE (candidate_assessment_id, assessment_id)
 );
-CREATE INDEX idx_applicant_assessment ON core_applicant_assessment(candidate_id);
+CREATE INDEX idx_applicant_assessment ON core_applicant_assessment(candidate_assessment_id);
 CREATE INDEX idx_assessment_date      ON core_applicant_assessment(assessment_date);
 CREATE INDEX idx_assessment_type      ON core_applicant_assessment(assessment_id);
 
@@ -1400,21 +1407,42 @@ CREATE TABLE assessment_sessions(
   updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
-CREATE TABLE candidate_external_assessment (
+-- Unified decision info for external and internal assessment.
+CREATE TABLE candidate_assessment (
   id              SERIAL PRIMARY KEY,
   candidate_id    INTEGER NOT NULL REFERENCES master_candidate(id) ON DELETE CASCADE,
   job_id          INTEGER NOT NULL REFERENCES core_job(id) ON DELETE CASCADE,
   company_id      INTEGER REFERENCES core_company(id) ON DELETE CASCADE,
-  assessment_url  TEXT NOT NULL,
-  status          VARCHAR(20) NOT NULL DEFAULT 'pending',  -- pending | sent | decided
-  sent_at         TIMESTAMPTZ,
-  sent_by         INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
-  decision        VARCHAR(20),                             -- advance | hold | reject
+  assessment_id   INTEGER REFERENCES master_assessment(id),
+  status          VARCHAR(20) NOT NULL DEFAULT 'pending',
+  decision        VARCHAR(20),                              -- advance | hold | reject
+  decision_reason TEXT,
   decided_at      TIMESTAMPTZ,
   decided_by      INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
   created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (candidate_id, job_id)
+);
+CREATE INDEX idx_ca_job      ON candidate_assessment (job_id);
+CREATE INDEX idx_ca_company  ON candidate_assessment (company_id);
+CREATE INDEX idx_ca_decision ON candidate_assessment (decision);
+
+<<<<<<< HEAD
+ALTER TABLE core_applicant_assessment
+  ADD CONSTRAINT core_applicant_assessment_candidate_assessment_id_fkey
+  FOREIGN KEY (candidate_assessment_id) REFERENCES candidate_assessment(id) ON DELETE CASCADE;
+
+=======
+>>>>>>> 086709f (new: crud for candidate_assessment)
+-- external candidate assessment detailed
+CREATE TABLE candidate_external_assessment (
+  id                      SERIAL PRIMARY KEY,
+  candidate_assessment_id INTEGER NOT NULL UNIQUE REFERENCES candidate_assessment(id) ON DELETE CASCADE,
+  assessment_url          TEXT NOT NULL,
+  sent_at                 TIMESTAMPTZ,
+  sent_by                 INTEGER REFERENCES master_users(id) ON DELETE SET NULL,
+  created_at              TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at              TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ── Interview Pack ──────────────────────────────────────────────────────────

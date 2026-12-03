@@ -20,6 +20,15 @@ class AssessmentController {
       res.status(err.status || 500).json({ message: err.message });
     }
   }
+
+  async getBatteryForJob(req, res) {
+    try {
+      const data = await assessmentService.getBatteryForJob(Number(req.params.jobId));
+      res.status(200).json({ message: 'Job assessment battery', data });
+    } catch (err) {
+      res.status(err.status || 500).json({ message: err.message });
+    }
+  }
 }
 
 export default new AssessmentController();

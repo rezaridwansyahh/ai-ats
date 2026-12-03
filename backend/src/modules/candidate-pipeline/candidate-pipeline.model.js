@@ -56,7 +56,7 @@ const CANDIDATE_PIPELINE_SELECT = `
   ) latest_active ON TRUE
   LEFT JOIN LATERAL (
     SELECT status
-    FROM candidate_external_assessment
+    FROM candidate_assessment
     WHERE candidate_id = c.id AND job_id = c.job_id
   ) cea ON TRUE
 `;
@@ -391,7 +391,7 @@ class CandidatePipeline {
     return result.rows[0];
   }
 
-static async getNotificationContext(candidate_id) {
+  static async getNotificationContext(candidate_id) {
     const result = await getDb().query(`
       SELECT c.name AS candidate_name,
             a.email AS candidate_email,
