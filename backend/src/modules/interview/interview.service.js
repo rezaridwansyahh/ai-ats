@@ -445,6 +445,27 @@ class InterviewService {
     return await interviewModel.getDecideByJob(job_id);
   }
 
+  // Mirrors an interview verdict onto the candidate's pipeline stage: a reject
+  // flags the Interview stage as failed, anything else clears that flag (the
+  // decision can be changed or reset here, unlike screening). Best effort —
+  // the candidate_interview row is the record of the decision, so a failure is
+  // logged rather than undoing it. Never throws.
+  async _syncStageRejection(candidate_id, decision, reject_reason = null) {
+    try {
+      if (decision === 'rejected') {
+        await candidatePipelineService.rejectStage(candidate_id, {
+          category: 'Interview',
+          source: 'interview',
+          reason: reject_reason,
+        });
+      } else {
+        await candidatePipelineService.clearRejection(candidate_id, 'Interview');
+      }
+    } catch (err) {
+      console.error(`Failed to sync interview decision to pipeline for candidate ${candidate_id}:`, err?.message || err);
+    }
+  }
+
   // Single-candidate decide — used by the Advance/Reject buttons on the
   // candidate detail page's Decide tab. Never touches a decisions[] array,
   // so there is no loop/array path that could ever affect another candidate.
@@ -475,6 +496,10 @@ class InterviewService {
       decision, reject_reason, reject_note, decided_by,
     });
     if (!updated) throw { status: 404, message: 'Interview not found' };
+
+    // Clear/flag the rejection first: addStage refuses a candidate who is
+    // still marked rejected, which matters when a reject is changed to advance.
+    await this._syncStageRejection(updated.candidate_id, decision, reject_reason);
 
     // Advance this ONE candidate's pipeline stage — no array, no loop, and no
     // raw SQL against master_candidate; addStage already knows how to find
@@ -523,6 +548,19 @@ class InterviewService {
     }
     const result = await interviewModel.bulkDecide(job_id, decisions, decided_by);
 
+    const decidedRows = await getDb().query(
+      `SELECT ci.id, ci.candidate_id
+         FROM candidate_interview ci
+        WHERE ci.id = ANY($1::int[]) AND ci.job_id = $2`,
+      [decisions.map((d) => d.candidateInterviewId), job_id]
+    );
+    const candidateByInterview = new Map(decidedRows.rows.map((r) => [r.id, r.candidate_id]));
+
+    for (const d of decisions) {
+      const candidate_id = candidateByInterview.get(d.candidateInterviewId);
+      if (candidate_id) await this._syncStageRejection(candidate_id, d.decision, d.reject_reason);
+    }
+
     // For every candidate marked 'advanced', advance their pipeline stage.
     // This moves latest_stage → next stage (Background Check) and auto-creates
     // the candidate_bg row via the side-effect in candidatePipelineService.addStage.
@@ -531,13 +569,8 @@ class InterviewService {
       .map((d) => d.candidateInterviewId);
 
     if (advancedIds.length > 0) {
-      const rows = await getDb().query(
-        `SELECT ci.id, ci.candidate_id
-           FROM candidate_interview ci
-          WHERE ci.id = ANY($1::int[])`,
-        [advancedIds]
-      );
-      for (const row of rows.rows) {
+      const rows = decidedRows.rows.filter((r) => advancedIds.includes(r.id));
+      for (const row of rows) {
         try {
           const pipeline = await candidatePipelineService.getById(row.candidate_id);
           if (pipeline?.latest_stage) {
@@ -566,6 +599,7 @@ class InterviewService {
     }
     const result = await interviewModel.resetDecision(job_id, candidateInterviewId);
     if (!result) throw { status: 404, message: 'Candidate interview not found' };
+    await this._syncStageRejection(result.candidate_id, result.decision);
     return result;
   }
 
@@ -623,7 +657,11 @@ class InterviewService {
       };
     });
 
-    return await interviewModel.batchRecordDecisions(mapped, company_id);
+    const recorded = await interviewModel.batchRecordDecisions(mapped, company_id);
+    for (const row of recorded) {
+      await this._syncStageRejection(row.candidate_id, row.decision, row.reject_reason);
+    }
+    return recorded;
   }
 
   async getInterviewsByJobWithSubStage(job_id, { company_id = null } = {}) {

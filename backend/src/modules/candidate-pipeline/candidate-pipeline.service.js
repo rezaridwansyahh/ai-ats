@@ -173,8 +173,37 @@ class CandidatePipelineService {
     };
   }
 
+  // Marks the candidate as rejected at their current stage without moving
+  // them. `category` is the stage category doing the rejecting; if the
+  // candidate is no longer in a stage of that category nothing is written and
+  // null is returned.
+  async rejectStage(candidate_id, { category, source, reason = null } = {}) {
+    if (!candidate_id) throw { status: 400, message: 'candidate_id is required' };
+    if (!category) throw { status: 400, message: 'category is required' };
+
+    const row = await CandidatePipeline.markCurrentStageFailed(candidate_id, category, {
+      source: source || null,
+      reason,
+      at: new Date().toISOString(),
+    });
+    if (!row) {
+      console.warn(`rejectStage: candidate ${candidate_id} is not in a "${category}" stage; pipeline left unchanged`);
+    }
+    return row;
+  }
+
+  // Reverses rejectStage, e.g. when an interview decision is reset or changed.
+  async clearRejection(candidate_id, category) {
+    if (!candidate_id) throw { status: 400, message: 'candidate_id is required' };
+    if (!category) throw { status: 400, message: 'category is required' };
+    return await CandidatePipeline.clearCurrentStageFailure(candidate_id, category);
+  }
+
   async addStage(candidate_id, job_stage_id, decision) {
     if (!job_stage_id) throw { status: 400, message: 'job_stage_id is required' };
+    if (await CandidatePipeline.isRejectedAtCurrentStage(candidate_id)) {
+      throw { status: 409, message: 'Candidate was rejected at their current stage and cannot be advanced' };
+    }
 
     const listStages = await CandidatePipeline.getListStages(candidate_id);
     const currentStagesIndex = listStages.findIndex(s => s.id === job_stage_id);
@@ -268,12 +297,20 @@ class CandidatePipelineService {
     const nextStage = isLastStage ? jobStage.stages[currentStagesIndex] : jobStage.stages[currentStagesIndex + 1];
 
     const candRows = await getDb().query(
-      `SELECT id, latest_stage FROM master_candidate WHERE id = ANY($1::int[]) AND job_id = $2`,
+      `SELECT mc.id, mc.latest_stage,
+              EXISTS (
+                SELECT 1 FROM candidate_stages cs
+                 WHERE cs.candidate_id = mc.id
+                   AND cs.job_stage_id = mc.latest_stage
+                   AND cs.decision->>'status' = 'failed'
+              ) AS rejected
+         FROM master_candidate mc
+        WHERE mc.id = ANY($1::int[]) AND mc.job_id = $2`,
       [candidate_ids, job_id]
     );
-    const latestById = new Map(candRows.rows.map((r) => [r.id, r.latest_stage]));
+    const candById = new Map(candRows.rows.map((r) => [r.id, r]));
 
-    const notFound = candidate_ids.filter((id) => !latestById.has(id));
+    const notFound = candidate_ids.filter((id) => !candById.has(id));
     if (notFound.length > 0) {
       throw { status: 404, message: `Candidate(s) not found in this job: ${notFound.join(', ')}` };
     }
@@ -281,10 +318,13 @@ class CandidatePipelineService {
     const eligible = [];
     const skipped = [];
     for (const id of candidate_ids) {
-      if (latestById.get(id) === expected_stage_id) {
-        eligible.push(id);
-      } else {
+      const cand = candById.get(id);
+      if (cand.latest_stage !== expected_stage_id) {
         skipped.push({ candidate_id: id, reason: 'stage changed since selection' });
+      } else if (cand.rejected) {
+        skipped.push({ candidate_id: id, reason: 'rejected at current stage' });
+      } else {
+        eligible.push(id);
       }
     }
 

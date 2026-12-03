@@ -109,11 +109,19 @@ class ExternalAssessmentService {
       throw { status: 409, message: `Decision already recorded as "${record.decision}" and cannot be changed` };
     }
 
+    // Flag the pipeline before locking the decision, so a failure here leaves
+    // the record undecided and the recruiter can retry.
+    if (decision === 'reject') {
+      await candidatePipelineService.rejectStage(record.candidate_id, {
+        category: 'Assessment',
+        source: 'external_assessment',
+      });
+    }
+
     const updated = await ExternalAssessment.recordDecision(id, { decision, decided_by });
 
-    // Mirrors interview.service.js / background-check.service.js: only the
-    // positive decision moves the pipeline stage forward. Reject records the
-    // outcome but does not advance — same as 'rejected'/'fail' elsewhere.
+    // Only the positive decision moves the pipeline stage forward; reject
+    // keeps the candidate on the Assessment stage (flagged above).
     if (decision === 'advance') {
       await this._advancePipeline(record.candidate_id, decision);
     }

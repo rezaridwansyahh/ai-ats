@@ -9,6 +9,8 @@ import EmailTemplateService, { STAGE_SCREENING } from '../email-template/email-t
 import { getApplicationFormTemplate } from './screening-applicationForm.js';
 import formService from '../application-form/form.services.js';
 
+const FINAL_SCREENING_DECISIONS = ['advance', 'reject'];
+
 class ScreeningService {
   // Layer 1 — extract facets from a CV file (multer file object).
   // Sends the file buffer directly to OpenAI — no local pdf-parse needed.
@@ -417,8 +419,25 @@ class ScreeningService {
     if (company_id && existing.company_id && existing.company_id !== company_id) {
       throw { status: 403, message: 'Cross-tenant access denied' };
     }
+    // Advance and reject are final (the UI locks them too). Without this a
+    // repeated advance would move the candidate one more stage each time.
+    if (FINAL_SCREENING_DECISIONS.includes(existing.decision)) {
+      throw { status: 409, message: `Decision already recorded as "${existing.decision}" and cannot be changed` };
+    }
 
-    const updateStage = await CandidatePipelineService.addStage(existing.candidate_id, existing.latest_stage, decision);
+    // addStage always moves the candidate to the NEXT stage, so only an
+    // advance may call it. Hold and reject keep the candidate where they are;
+    // reject also flags that stage as failed in the pipeline.
+    let updateStage = null;
+    if (decision === 'advance') {
+      updateStage = await CandidatePipelineService.addStage(existing.candidate_id, existing.latest_stage, decision);
+    } else if (decision === 'reject') {
+      updateStage = await CandidatePipelineService.rejectStage(existing.candidate_id, {
+        category: 'Screening & Matching',
+        source: 'screening',
+        reason: decision_reason || null,
+      });
+    }
     const updateDecision = await screeningModel.setScreeningDecision({
       screening_id, decision, decision_reason, decided_by,
     });
