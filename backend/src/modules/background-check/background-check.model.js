@@ -37,6 +37,18 @@ class BackgroundCheckModel {
     return inserted.rows[0];
   }
 
+  // Bulk version of getByCandidateId's insert path — one statement for the
+  // whole batch via unnest(), not a loop. Unlike getByCandidateId, this
+  // doesn't need an existence check first: ON CONFLICT DO NOTHING already
+  // makes it a no-op for candidates that already have a row.
+  async ensureBgChecksForCandidatesBulk(candidate_ids, job_id, company_id) {
+    await getDb().query(`
+      INSERT INTO candidate_bg (candidate_id, job_id, company_id, status)
+      SELECT unnest($1::int[]), $2, $3, 'claims'
+      ON CONFLICT (candidate_id, job_id) DO NOTHING
+    `, [candidate_ids, job_id, company_id || null]);
+  }
+
   async getBgById(bg_id) {
     const result = await getDb().query(`
       SELECT

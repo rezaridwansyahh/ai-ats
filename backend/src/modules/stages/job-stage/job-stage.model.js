@@ -116,6 +116,20 @@ class JobStageModel {
       client.release();
     }
   }
+
+  // Single stage's category name — used when a caller already knows the
+  // exact job_stage_id (e.g. after addStage computes the next stage) and
+  // just needs to know which side-effect table that category maps to.
+  async getCategoryByStageId(job_stage_id) {
+    const result = await getDb().query(
+      `SELECT rsc.name AS category
+         FROM job_stage js
+         JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
+        WHERE js.id = $1`,
+      [job_stage_id]
+    );
+    return result.rows[0]?.category || null;
+  }
 }
 
 export default new JobStageModel();

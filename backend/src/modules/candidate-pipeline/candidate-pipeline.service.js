@@ -8,6 +8,7 @@ import backgroundCheckModel from '../background-check/background-check.model.js'
 import OfferModel from '../offer/offer.model.js';
 import jobStageService from '../stages/job-stage/job-stage.service.js';
 import jobModel from '../job/job.model.js';
+import offerModel from '../offer/offer.model.js';
 
 class CandidatePipelineService {
   async getAll(company_id) {
@@ -228,12 +229,8 @@ class CandidatePipelineService {
       const category = catRow.rows[0]?.category || '';
 
       if (category === 'Interview') {
-        // Ensure a candidate_interview row exists so the candidate is visible
-        // in the interview workboard immediately after advancing.
         await interviewModel.ensureInterviewForCandidate(candidate_id);
       } else if (category === 'Background Check') {
-        // Ensure a candidate_bg row exists so the candidate is visible
-        // in the background-check workboard.
         await backgroundCheckModel.getByCandidateId(candidate_id);
       } else if (category === 'Offering & Contract') {
         const candRow = await getDb().query(
@@ -296,19 +293,8 @@ class CandidatePipelineService {
     const isLastStage = currentStagesIndex === jobStage.stages.length - 1;
     const nextStage = isLastStage ? jobStage.stages[currentStagesIndex] : jobStage.stages[currentStagesIndex + 1];
 
-    const candRows = await getDb().query(
-      `SELECT mc.id, mc.latest_stage,
-              EXISTS (
-                SELECT 1 FROM candidate_stages cs
-                 WHERE cs.candidate_id = mc.id
-                   AND cs.job_stage_id = mc.latest_stage
-                   AND cs.decision->>'status' = 'failed'
-              ) AS rejected
-         FROM master_candidate mc
-        WHERE mc.id = ANY($1::int[]) AND mc.job_id = $2`,
-      [candidate_ids, job_id]
-    );
-    const candById = new Map(candRows.rows.map((r) => [r.id, r]));
+    const candRows = await CandidatePipeline.getCandidateStagesForBulk(candidate_ids, job.id);
+    const candById = new Map(candRows.map((r) => [r.id, r]));
 
     const notFound = candidate_ids.filter((id) => !candById.has(id));
     if (notFound.length > 0) {
@@ -338,32 +324,48 @@ class CandidatePipelineService {
     // roll back the stage move that already succeeded above.
     try {
       if (nextStage.category === 'Interview') {
-        await getDb().query(
-          `INSERT INTO candidate_interview (candidate_id, job_id, company_id)
-           SELECT unnest($1::int[]), $2, $3
-           ON CONFLICT (candidate_id, job_id) DO NOTHING`,
-          [eligible, job_id, job.company_id]
-        );
+        await interviewModel.ensureInterviewsForCandidatesBulk(eligible, job.id, job.company_id);
       } else if (nextStage.category === 'Background Check') {
-        await getDb().query(
-          `INSERT INTO candidate_bg (candidate_id, job_id, company_id)
-           SELECT unnest($1::int[]), $2, $3
-           ON CONFLICT (candidate_id, job_id) DO NOTHING`,
-          [eligible, job_id, job.company_id]
-        );
+        await backgroundCheckModel.ensureBgChecksForCandidatesBulk(eligible, job.id, job.company_id);
       } else if (nextStage.category === 'Offering & Contract') {
-        await getDb().query(
-          `INSERT INTO candidate_offer (candidate_id, job_id, company_id, position_title, contract_type, offer_status, created_by)
-           SELECT unnest($1::int[]), $2, $3, $4, $5::contract_type_enum, 'draft', $6
-           ON CONFLICT (candidate_id, job_id) DO NOTHING`,
-          [eligible, job_id, job.company_id, job.job_title || null, 'PKWTT', null]
-        );
-      }
+        await offerModel.createOffersBulk(eligible, job.id, job.company_id, job.job_title || null, null);
+    } 
     } catch (sideEffectErr) {
       console.error('advanceBulk side-effect error:', sideEffectErr?.message || sideEffectErr);
     }
 
     return { ...result, advanced: eligible, skipped, nextStage };
+  }
+
+  async rejectBulk(job_id, candidate_ids, expected_stage_id, decision) {
+    if (!job_id) throw { status: 400, message: 'job_id is required' };
+    if (!Array.isArray(candidate_ids) || candidate_ids.length === 0) {
+      throw { status: 400, message: 'candidate_ids must be a non-empty array' };
+    }
+    if (!candidate_ids.every((id) => Number.isInteger(id))) {
+      throw { status: 400, message: 'candidate_ids must all be integers' };
+    }
+    if (!expected_stage_id) throw { status: 400, message: 'expected_stage_id is required' };
+
+    const jobStage = await jobStageService.getByJobId(job_id);
+    if (!jobStage.stages || jobStage.stages.length === 0) {
+      throw { status: 409, message: 'This job has no pipeline stages configured' };
+    }
+    
+    const currentStagesIndex = jobStage.stages.findIndex((s) => s.id === expected_stage_id);
+    if (currentStagesIndex === -1) {
+      throw { status: 409, message: "expected_stage_id is not part of this job's stage list" };
+    }
+
+    const currentStage = jobStage.stages[currentStagesIndex];
+
+    try {
+      if (currentStage.category === 'Interview') {
+
+      }
+    } catch {
+
+    }
   }
 
   async getProgress(candidate_id) {
