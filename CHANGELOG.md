@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.3.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.2.1...v1.3.0) (2026-12-03)
+
+### Features
+
+* add multi-app platform with per-company app grants ([5bb8cb3](https://github.com/rezaridwansyahh/ai-ats/commit/5bb8cb3f43bdc5c963d0359a67445aeb2fbfc7d0))
+* **admin:** add changelog page for superadmin ([661aa40](https://github.com/rezaridwansyahh/ai-ats/commit/661aa403151266a2a775a9418b1873944456c0ea))
+* show app version in the sidebar and login page ([0273c6a](https://github.com/rezaridwansyahh/ai-ats/commit/0273c6a8012ffd0934696f8dd1e4c57bf926d993))
+
+### Bug Fixes
+
+* **ci:** install ai_lab deps and health-check backend on deploy ([c76436d](https://github.com/rezaridwansyahh/ai-ats/commit/c76436dec5dfc1e8063e2f41b2104dd6ff3dbb69))
+* **ci:** read migration DB URL from the env file the backend loads ([90f4674](https://github.com/rezaridwansyahh/ai-ats/commit/90f46742a047d2f5de1ef832126048f38ea1a6d6))
+
 ## [1.2.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.2.0...v1.2.1) (2026-12-01)
 
 ### Bug Fixes
