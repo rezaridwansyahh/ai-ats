@@ -1,3 +1,4 @@
+DROP TABLE IF EXISTS hub_setting CASCADE;
 DROP TABLE IF EXISTS reminder_review CASCADE;
 DROP TABLE IF EXISTS leave_request CASCADE;
 DROP TABLE IF EXISTS leave_balance CASCADE;
@@ -68,6 +69,13 @@ CREATE TABLE reminder_review (
   due_date DATE NOT NULL,
   reviewed_at TIMESTAMP NOT NULL DEFAULT NOW(),
   UNIQUE (employee_id, jenis, due_date)
+);
+
+CREATE TABLE hub_setting (
+  id SERIAL PRIMARY KEY,
+  key VARCHAR(50) NOT NULL UNIQUE,
+  value JSONB NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE master_modules (

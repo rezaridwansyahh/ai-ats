@@ -1,4 +1,6 @@
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { fmtDate } from '@/components/dashboard/dashboardMetrics.js';
 import { inputCls } from './settingsDefaults.js';
 
 function Row({ label, error, children }) {
@@ -13,7 +15,7 @@ function Row({ label, error, children }) {
   );
 }
 
-export default function BatasCard({ form, errors, onChange }) {
+export default function BatasCard({ form, errors, onChange, efektif }) {
   const set = (k) => (e) => onChange(k, e.target.value);
   const num = (k, lo, hi) => (
     <input type="number" min={lo} max={hi} value={form[k]} onChange={set(k)} className={`${inputCls} w-20`} />
@@ -26,6 +28,13 @@ export default function BatasCard({ form, errors, onChange }) {
         <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-[220px_minmax(0,1fr)]">
           <Row label="Tanggal acuan" error={errors.ref}>
             <input type="date" value={form.ref} onChange={set('ref')} className={inputCls} />
+            {form.ref ? (
+              <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => onChange('ref', '')}>
+                Pakai hari ini
+              </Button>
+            ) : (
+              <span className="text-xs text-muted-foreground">Kosong = hari ini ({fmtDate(efektif)})</span>
+            )}
           </Row>
           <Row label="Batas peringatan 1 (Segera)" error={errors.b1}>{num('b1', 1, 120)} hari</Row>
           <Row label="Batas peringatan 2 (Perhatian)" error={errors.b2}>{num('b2', 2, 180)} hari</Row>

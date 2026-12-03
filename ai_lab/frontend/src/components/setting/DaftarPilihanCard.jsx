@@ -15,12 +15,6 @@ export default function DaftarPilihanCard({ divisi, lokasi }) {
   return (
     <Card className="gap-0 py-0 shadow-none">
       <CardContent className="p-4">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-semibold">Daftar pilihan</h3>
-          <Button variant="outline" size="sm" className="h-7 text-xs" onClick={() => toast('Coming soon')}>
-            Kelola daftar
-          </Button>
-        </div>
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {lists.map(([title, items]) => (
             <div key={title}>

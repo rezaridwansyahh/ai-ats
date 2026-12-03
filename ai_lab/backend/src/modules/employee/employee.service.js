@@ -2,6 +2,7 @@ import Employee, { WRITABLE } from './employee.model.js';
 import aiService from '../../shared/services/ai.service.js';
 import { daysBetween, addMonths, isRealDate, today } from '../../shared/utils/date.util.js';
 import ExcelJS from 'exceljs';
+import settingService, { resolveReferenceDate } from '../setting/setting.service.js';
 
 export const EXPORT_COLUMNS = [
   { header: 'NIK Internal', key: 'nik', width: 12 },
@@ -55,7 +56,7 @@ export const referenceDate = () => {
   return /^\d{4}-\d{2}-\d{2}$/.test(env ?? '') ? env : today();
 };
 
-function buildFacts(e, ref = referenceDate()) {
+function buildFacts(e, ref, cfg) {
   const active = e.aktif === 'Aktif';
   const facts = {
     tanggal_acuan: ref,
@@ -75,12 +76,18 @@ function buildFacts(e, ref = referenceDate()) {
     const left = daysBetween(ref, e.akhir_kontrak);
     facts.kontrak = {
       akhir_kontrak: e.akhir_kontrak,
-      kondisi: left < 0 ? 'sudah lewat' : left <= 30 ? 'segera berakhir (30 hari atau kurang)' : left <= 60 ? 'perlu perhatian (31-60 hari)' : 'aman (lebih dari 60 hari)',
+      kondisi: left < 0
+        ? 'sudah lewat'
+        : left <= cfg.batas_segera
+          ? `segera berakhir (${cfg.batas_segera} hari atau kurang)`
+          : left <= cfg.batas_perhatian
+            ? `perlu perhatian (${cfg.batas_segera + 1}-${cfg.batas_perhatian} hari)`
+            : `aman (lebih dari ${cfg.batas_perhatian} hari)`,
     };
   }
 
   if (active && e.status === 'PKWTT' && e.tgl_masuk) {
-    const end = addMonths(e.tgl_masuk, 3); 
+    const end = addMonths(e.tgl_masuk, cfg.masa_percobaan);
     facts.masa_percobaan = { berakhir: end, sedang_berjalan: daysBetween(ref, end) >= 0 };
   }
 
@@ -140,7 +147,8 @@ class EmployeeService {
 
   async summarize(id) {
     const employee = await this.getById(id);
-    const summary = await aiService.summarizeEmployee(buildFacts(employee));
+    const cfg = await settingService.get();
+    const summary = await aiService.summarizeEmployee(buildFacts(employee, resolveReferenceDate(cfg), cfg));
     return await Employee.saveSummary(employee.id, summary);
   }
 
