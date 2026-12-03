@@ -347,6 +347,9 @@ class CandidatePipelineService {
     }
     if (!expected_stage_id) throw { status: 400, message: 'expected_stage_id is required' };
 
+    const job = await jobModel.getById(job_id);
+    if (!job) throw { status: 404, message: 'Job not found' };
+
     const jobStage = await jobStageService.getByJobId(job_id);
     if (!jobStage.stages || jobStage.stages.length === 0) {
       throw { status: 409, message: 'This job has no pipeline stages configured' };
@@ -357,15 +360,60 @@ class CandidatePipelineService {
       throw { status: 409, message: "expected_stage_id is not part of this job's stage list" };
     }
 
+    const candRows = await CandidatePipeline.getCandidateStagesForBulk(candidate_ids, job.id);
+    const candById = new Map(candRows.map((r) => [r.id, r]));
+    
     const currentStage = jobStage.stages[currentStagesIndex];
+    
+    const notFound = candidate_ids.filter((id) => !candById.has(id));
+    if (notFound.length > 0) {
+      throw { status: 404, message: `Candidate(s) not found in this job: ${notFound.join(', ')}` };
+    }
+
+    const eligible = [];
+    const skipped = [];
+    for (const id of candidate_ids) {
+      const cand = candById.get(id);
+      if (cand.latest_stage !== expected_stage_id) {
+        skipped.push({ candidate_id: id, reason: 'stage changed since selection' });
+      } else if (cand.rejected) {
+        skipped.push({ candidate_id: id, reason: 'rejected at current stage' });
+      } else {
+        eligible.push(id);
+      }
+    }
+
+    if (eligible.length === 0) {
+      return { rejected: [], skipped, currentStage };
+    }
+
+    const rejection = { ...decision, at: new Date().toISOString() };
+    const result = await CandidatePipeline.markCurrentStageFailedBulk(eligible, currentStage.category, rejection);
 
     try {
       if (currentStage.category === 'Interview') {
-
+        await interviewModel.rejectInterviewsBulk(eligible, job.id, {
+          reject_reason: decision?.reject_reason ?? null,
+          reject_note: decision?.reject_note ?? null,
+          decided_by: decision?.decided_by ?? null,
+        });
+      } else if (currentStage.category === 'Background Check') {
+        await backgroundCheckModel.rejectBgChecksBulk(eligible, job.id, {
+          verdict_note: decision?.verdict_note ?? null,
+          decided_by: decision?.decided_by ?? null,
+        });
+      } else if (currentStage.category === 'Offering & Contract') {
+        await offerModel.rejectOffersBulk(eligible, job.id);
       }
-    } catch {
-
+    } catch (sideEffectErr) {
+      console.error('rejectBulk side-effect error:', sideEffectErr?.message || sideEffectErr);
     }
+
+    return {
+      rejected: result.rejected,
+      skipped: [...skipped, ...result.skipped],
+      currentStage,
+    };
   }
 
   async getProgress(candidate_id) {

@@ -804,6 +804,24 @@ class InterviewModel {
     }
   }
 
+  // Pipeline-initiated bulk reject (candidate-pipeline rejectBulk) — mirrors
+  // a stage-level rejection onto the Interview domain row so decideCandidate's
+  // 'rejected' state and the pipeline's rejection agree. Fixed single query.
+  async rejectInterviewsBulk(candidate_ids, job_id, { reject_reason = null, reject_note = null, decided_by = null } = {}) {
+    await getDb().query(
+      `UPDATE candidate_interview
+          SET decision      = 'rejected',
+              reject_reason = $3,
+              reject_note   = $4,
+              decided_by    = $5,
+              decided_at    = NOW(),
+              status        = 'done',
+              updated_at    = NOW()
+        WHERE candidate_id = ANY($1::int[]) AND job_id = $2`,
+      [candidate_ids, job_id, reject_reason, reject_note, decided_by]
+    );
+  }
+
   async resetDecision(job_id, candidateInterviewId) {
     const result = await getDb().query(
       `UPDATE candidate_interview

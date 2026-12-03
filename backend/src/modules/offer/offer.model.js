@@ -279,6 +279,16 @@ class OfferModel {
     await getDb().query(query, [offer_id, status, JSON.stringify(metadata)]);
   }
 
+  // Pipeline-initiated bulk reject (candidate-pipeline rejectBulk) — mirrors
+  // a stage-level rejection onto the Offer domain row. Fixed single query.
+  async rejectOffersBulk(candidate_ids, job_id) {
+    await getDb().query(`
+      UPDATE candidate_offer
+      SET offer_status = 'rejected', rejected_at = NOW(), updated_at = NOW()
+      WHERE candidate_id = ANY($1::int[]) AND job_id = $2
+    `, [candidate_ids, job_id]);
+  }
+
   async markOfferExpired(offer_id) {
     await getDb().query(`
       UPDATE candidate_offer
