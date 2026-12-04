@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.3.0...v1.4.0) (2026-12-04)
+
+### Features
+
+* **candidate-pipeline:** add bulk advance/reject for the Assessment stage ([20425fb](https://github.com/rezaridwansyahh/ai-ats/commit/20425fb2f1da9247750bd9b7798ed8ec977dde1f))
+
 ## [1.3.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.2.1...v1.3.0) (2026-12-03)
 
 ### Features
