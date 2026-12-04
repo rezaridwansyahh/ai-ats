@@ -169,6 +169,27 @@ class AssessmentModel {
     `, [id, decision, decision_reason || null, decided_by]);
     return result.rows[0];
   }
+
+  // Bulk analog of findOrCreateCandidateAssessment — advanceBulk's Assessment
+  // side effect. assessment_id stays optional/null here; which battery the
+  // candidate actually takes gets decided later (external invite or battery start).
+  async ensureCandidateAssessmentsForCandidatesBulk(candidate_ids, job_id, company_id, assessment_id = null) {
+    await getDb().query(`
+      INSERT INTO candidate_assessment (candidate_id, job_id, company_id, assessment_id, status)
+      SELECT unnest($1::int[]), $2, $3, $4, 'pending'
+      ON CONFLICT (candidate_id, job_id) DO UPDATE SET updated_at = NOW()
+    `, [candidate_ids, job_id, company_id || null, assessment_id]);
+  }
+
+  // Bulk analog of recordCandidateAssessmentDecision — rejectBulk's Assessment side effect.
+  async rejectCandidateAssessmentsBulk(candidate_ids, job_id, { decision_reason = null, decided_by = null } = {}) {
+    await getDb().query(`
+      UPDATE candidate_assessment
+         SET decision = 'reject', decision_reason = $3, decided_by = $4,
+             decided_at = NOW(), status = 'decided', updated_at = NOW()
+       WHERE candidate_id = ANY($1::int[]) AND job_id = $2
+    `, [candidate_ids, job_id, decision_reason, decided_by]);
+  }
 }
 
 export default new AssessmentModel();
