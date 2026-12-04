@@ -335,6 +335,18 @@ class ScreeningModel {
     return result.rows[0] || null;
   }
 
+  // Bulk analog of setScreeningDecision — candidate-pipeline's rejectBulk
+  // Screening & Matching side effect. No status column to flip here, unlike
+  // Interview/BG Check/Offering — decision itself already carries that.
+  async rejectScreeningsBulk(candidate_ids, job_id, { decision_reason = null, decided_by = null } = {}) {
+    await getDb().query(`
+      UPDATE candidate_screening
+         SET decision = 'reject', decision_reason = $3, decided_by = $4,
+             decided_at = NOW(), updated_at = NOW()
+       WHERE candidate_id = ANY($1::int[]) AND job_id = $2
+    `, [candidate_ids, job_id, decision_reason, decided_by]);
+  }
+
   async getCandidatesByJob(job_id) {
     const result = await getDb().query(
       `SELECT mc.id AS candidate_id, mc.applicant_id, mc.job_id

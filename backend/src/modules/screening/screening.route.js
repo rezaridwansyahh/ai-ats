@@ -40,6 +40,7 @@ router.patch('/screening/:screening_id/decision',     screeningController.setDec
 // L4 Calibration (Phase 4)
 router.get('/job/:job_id/calibration',                screeningController.getCalibration);
 router.post('/job/:job_id/advance-bulk',              screeningController.advanceBulk);
+router.post('/job/:job_id/reject-bulk',               screeningController.rejectBulk);
 
 // Follow-up Q&A — send side (generate / edit / send) + recruiter inbox (responses).
 // Candidate-facing receive lives in the public portal-qa module.
