@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge';
 
 import { getJobById } from '@/api/job.api';
 import {
-  getCalibration, advanceBulk, getLaneCandidates, getEngineCounts,
+  getCalibration, advanceBulk, rejectBulk, getLaneCandidates, getEngineCounts,
 } from '@/api/screening.api';
 
 import ParseStageDashboard from '@/components/ai-screening/ParseStageDashboard';
@@ -93,6 +93,7 @@ export default function AIScreeningPage() {
   const [readyQaCounts, setReadyQaCounts] = useState({ filled: 0, not_filled: 0 });
 
   const [advancing, setAdvancing] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
 
   // Accordion open state — Parse open by default
   const [activeStage, setActiveStage] = useState('parse');
@@ -446,6 +447,28 @@ export default function AIScreeningPage() {
                   return { advanced: [], skipped: [], errors: [{ message: 'request failed' }], interview_ids: [] };
                 } finally {
                   setAdvancing(false);
+                }
+              }}
+              rejecting={rejecting}
+              onReject={async (ids, reasonText) => {
+                setRejecting(true);
+                setError(null);
+                setResultBanner(null);
+                try {
+                  const res = await rejectBulk(jobId, ids, { decision_reason: reasonText });
+                  const { rejected = [], skipped = [] } = res.data || {};
+                  setResultBanner({
+                    ok: true,
+                    text: `${rejected.length} rejected · ${skipped.length} skipped`,
+                  });
+                  setReadyPage(1);
+                  await refreshAfterAction();
+                  return { rejected, skipped, errors: [] };
+                } catch (err) {
+                  setError(err.response?.data?.message || err.message || 'Reject-bulk failed');
+                  return { rejected: [], skipped: [], errors: [{ message: 'request failed' }] };
+                } finally {
+                  setRejecting(false);
                 }
               }}
             />
