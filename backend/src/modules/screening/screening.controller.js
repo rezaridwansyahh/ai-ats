@@ -214,6 +214,22 @@ class ScreeningController {
     }
   }
 
+  async rejectBulk(req, res) {
+    try {
+      const job_id = Number(req.params.job_id);
+      const { candidate_ids, decision_reason } = req.body || {};
+      const result = await screeningService.rejectBulk(job_id, {
+        candidate_ids,
+        decision_reason,
+        decided_by: req.user?.user_id || null,
+        company_id: req.user?.company_id || null,
+      });
+      res.status(200).json({ message: 'Reject-bulk complete', ...result });
+    } catch (err) {
+      res.status(err.status || 500).json({ message: err.message });
+    }
+  }
+
   // L3 / L4 — recruiter decision
   async setDecision(req, res) {
     try {
