@@ -3,13 +3,11 @@ import Employee from '../employee/employee.model.js';
 import aiService from '../../shared/services/ai.service.js';
 import { referenceDate } from '../employee/employee.service.js';
 import { daysBetween, addMonths } from '../../shared/utils/date.util.js';
+import settingService, { resolveReferenceDate } from '../setting/setting.service.js';
 
 const SEGERA = 30;
 const PERHATIAN = 60;
 const MASA_PERCOBAAN = 3;
-import settingService, { resolveReferenceDate } from '../setting/setting.service.js';
-import aiService from '../../shared/services/ai.service.js';
-import { daysBetween, addMonths } from '../../shared/utils/date.util.js';
 
 const RESPON_HARI = 7; // how long a supervisor has to answer in the draft
 const JENIS = ['kontrak', 'percobaan'];
