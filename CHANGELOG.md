@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.5.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.5.0...v1.5.1) (2026-12-04)
+
+### Bug Fixes
+
+* **reminder:** remove duplicate import ([a60d6fd](https://github.com/rezaridwansyahh/ai-ats/commit/a60d6fdfd40d1d75180e7f6891073c52138c2e23))
+
 ## [1.5.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.4.0...v1.5.0) (2026-12-04)
 
 ### Features
