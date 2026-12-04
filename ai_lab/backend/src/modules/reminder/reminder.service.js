@@ -1,13 +1,8 @@
 import Reminder from './reminder.model.js';
 import Employee from '../employee/employee.model.js';
 import aiService from '../../shared/services/ai.service.js';
-import { referenceDate } from '../employee/employee.service.js';
 import { daysBetween, addMonths } from '../../shared/utils/date.util.js';
 import settingService, { resolveReferenceDate } from '../setting/setting.service.js';
-
-const SEGERA = 30;
-const PERHATIAN = 60;
-const MASA_PERCOBAAN = 3;
 
 const RESPON_HARI = 7; // how long a supervisor has to answer in the draft
 const JENIS = ['kontrak', 'percobaan'];
@@ -38,7 +33,7 @@ function reminderFor(e, jenis, ref, cfg) {
     const lv = level(left, cfg);
     return lv ? { due_date: due, sisa_hari: left, level: lv } : null;
   }
-  return left >= 0 ? { due_date: due, sisa_hari: left } : null; 
+  return left >= 0 ? { due_date: due, sisa_hari: left } : null;
 }
 
 class ReminderService {
