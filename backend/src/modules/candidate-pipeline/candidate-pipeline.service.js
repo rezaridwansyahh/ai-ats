@@ -3,11 +3,12 @@ import { sendTemplatedEmail } from '../../shared/services/candidate-mailer.js';
 import EmailTemplateService, { STAGE_SCREENING } from '../email-template/email-template.service.js';
 import screeningService from '../screening/screening.service.js';
 import getDb from '../../config/postgres.js';
-import interviewModel from '../interview/interview.model.js';
-import backgroundCheckModel from '../background-check/background-check.model.js';
-import OfferModel from '../offer/offer.model.js';
 import jobStageService from '../stages/job-stage/job-stage.service.js';
 import jobModel from '../job/job.model.js';
+
+import interviewModel from '../interview/interview.model.js';
+import assessmentModel from '../assessment/assessment.model.js';
+import backgroundCheckModel from '../background-check/background-check.model.js';
 import offerModel from '../offer/offer.model.js';
 
 class CandidatePipelineService {
@@ -233,13 +234,7 @@ class CandidatePipelineService {
       } else if (category === 'Background Check') {
         await backgroundCheckModel.getByCandidateId(candidate_id);
       } else if (category === 'Offering & Contract') {
-        const candRow = await getDb().query(
-          `SELECT mc.job_id, cj.company_id, cj.job_title
-             FROM master_candidate mc
-             JOIN core_job cj ON cj.id = mc.job_id
-            WHERE mc.id = $1`,
-          [candidate_id]
-        );
+        await offering
         const { job_id, company_id, job_title } = candRow.rows[0] || {};
 
         if (job_id && company_id) {
@@ -249,7 +244,7 @@ class CandidatePipelineService {
           );
 
           if (!existingOffer.rows[0]) {
-            await OfferModel.createOffer({
+            await offerModel.createOffer({
               company_id,
               candidate_id,
               job_id,
@@ -323,7 +318,9 @@ class CandidatePipelineService {
     // Same best-effort policy as addStage: a side-effect failure must not
     // roll back the stage move that already succeeded above.
     try {
-      if (nextStage.category === 'Interview') {
+      if (nextStage.category === 'Assessment') {
+        await assessmentModel.ensureCandidateAssessmentsForCandidatesBulk(eligible, job.id, job.company_id);
+      } else if (nextStage.category === 'Interview') {
         await interviewModel.ensureInterviewsForCandidatesBulk(eligible, job.id, job.company_id);
       } else if (nextStage.category === 'Background Check') {
         await backgroundCheckModel.ensureBgChecksForCandidatesBulk(eligible, job.id, job.company_id);
@@ -391,7 +388,13 @@ class CandidatePipelineService {
     const result = await CandidatePipeline.markCurrentStageFailedBulk(eligible, currentStage.category, rejection);
 
     try {
-      if (currentStage.category === 'Interview') {
+      if (currentStage.category === 'Assessment') {
+        await assessmentModel.rejectCandidateAssessmentsBulk(eligible, job.id, {
+            decision_reason: decision?.decision_reason ?? null,
+            decided_by: decision?.decided_by ?? null,
+          }
+        )
+      } else if (currentStage.category === 'Interview') {
         await interviewModel.rejectInterviewsBulk(eligible, job.id, {
           reject_reason: decision?.reject_reason ?? null,
           reject_note: decision?.reject_note ?? null,
