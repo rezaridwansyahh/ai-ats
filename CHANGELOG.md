@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.4.0...v1.5.0) (2026-12-04)
+
+### Features
+
+* **ai-screening:** add a Reject button to the Ready-stage workboard ([f674f9b](https://github.com/rezaridwansyahh/ai-ats/commit/f674f9b392024a3e9731b02218c1186747a813bd))
+* **candidate-pipeline:** add bulk reject for the Screening & Matching stage ([c191c66](https://github.com/rezaridwansyahh/ai-ats/commit/c191c6687d6707de6685fea58afd05840a0547d3))
+* **candidate-pipeline:** expose rejectBulk via HTTP ([f57ceba](https://github.com/rezaridwansyahh/ai-ats/commit/f57cebae686883eb0a73d7a9f5ae75dee9812ee8))
+* **screening:** add a reject-bulk endpoint ([0b84f84](https://github.com/rezaridwansyahh/ai-ats/commit/0b84f849f6ad5767c0bf7fdb8c287571b175e4c6))
+
 ## [1.4.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.3.0...v1.4.0) (2026-12-04)
 
 ### Features
