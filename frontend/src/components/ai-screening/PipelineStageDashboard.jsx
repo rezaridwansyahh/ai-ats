@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, ClipboardList, Eye, Loader2, MessageSquare, Search, X } from 'lucide-react';
+import { ArrowRight, ClipboardList, Eye, Loader2, MessageSquare, Search, X, XCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -69,6 +69,8 @@ const QA_FILLED_PILLS = [
  *     same way bucketCounts is (ignoring qaFilled itself)
  *   onAdvance(ids, reason) — same advanceBulk() flow as AIScreeningPage
  *   advancing — bool, loading state for the advance button
+ *   onReject(ids, reason) — same shape as onAdvance, backed by rejectBulk()
+ *   rejecting — bool, loading state for the reject button
  *
  * 🚧 TODO(backend): no reminder/archive-to-talent-pool endpoints exist —
  * those actions were part of the old three-column layout and haven't been
@@ -84,6 +86,7 @@ export default function PipelineStageDashboard({
   qaFilled = '', onQaFilledChange,
   qaCounts = { filled: 0, not_filled: 0 },
   advancing = false, onAdvance,
+  rejecting = false, onReject,
 }) {
   const [selected, setSelected] = useState(new Set());
   const [reason, setReason] = useState('');
@@ -161,6 +164,36 @@ export default function PipelineStageDashboard({
     setSelected(new Set());
     setReason('');
     toastAdvanceResult(result);
+  };
+
+  // Mirrors toastAdvanceResult — rejectBulk's shape is simpler (no
+  // interview_ids side effect to report), so this only ever reports
+  // rejected/skipped/errors.
+  const toastRejectResult = (result) => {
+    const { rejected = [], skipped = [], errors = [] } = result || {};
+    if (rejected.length > 0 && errors.length === 0 && skipped.length === 0) {
+      toast.success('Candidates rejected', {
+        description: `${rejected.length} candidate${rejected.length === 1 ? '' : 's'} rejected at this stage.`,
+      });
+    } else if (rejected.length > 0) {
+      toast.warning('Some candidates rejected', {
+        description: `${rejected.length} rejected · ${skipped.length} skipped · ${errors.length} errors.`,
+      });
+    } else {
+      toast.error('Nothing rejected', {
+        description: skipped.length > 0
+          ? `${skipped.length} candidate(s) already had a decision — nothing changed.`
+          : (errors[0]?.message || 'Could not reject the selected candidates.'),
+      });
+    }
+  };
+
+  const handleRejectClick = async () => {
+    if (selected.size === 0 || !onReject) return;
+    const result = await onReject([...selected], reason || undefined);
+    setSelected(new Set());
+    setReason('');
+    toastRejectResult(result);
   };
 
   return (
@@ -340,13 +373,25 @@ export default function PipelineStageDashboard({
                   <span className="text-xs text-muted-foreground">
                     <span className="font-semibold text-foreground">{selected.size} selected</span>
                   </span>
-                  <Button size="sm" className="text-xs" disabled={selected.size === 0 || advancing} onClick={handleAdvanceClick}>
-                    {advancing ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
-                    Advance {selected.size} to Next Stage <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
-                  </Button>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="text-xs text-rose-600 border-rose-200 hover:bg-rose-50 hover:text-rose-700"
+                      disabled={selected.size === 0 || rejecting}
+                      onClick={handleRejectClick}
+                    >
+                      {rejecting ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : <XCircle className="h-3.5 w-3.5 mr-1.5" />}
+                      Reject {selected.size}
+                    </Button>
+                    <Button size="sm" className="text-xs" disabled={selected.size === 0 || advancing} onClick={handleAdvanceClick}>
+                      {advancing ? <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> : null}
+                      Advance {selected.size} to Next Stage <ArrowRight className="h-3.5 w-3.5 ml-1.5" />
+                    </Button>
+                  </div>
                 </div>
                 <Textarea
-                  placeholder="Optional reason (applies to all advanced candidates)…"
+                  placeholder="Optional reason (applies to whichever action you take)…"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   rows={2}

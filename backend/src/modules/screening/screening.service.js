@@ -2,6 +2,7 @@ import screeningModel from './screening.model.js';
 import jobModel from '../job/job.model.js';
 import getDb from '../../config/postgres.js';
 import CandidatePipelineService from '../candidate-pipeline/candidate-pipeline.service.js';
+import jobStageService from '../stages/job-stage/job-stage.service.js';
 import automationModel from '../automation-setting/automation.model.js';
 import aiService from '../../shared/services/ai.service.js';
 import { sendTemplatedEmail } from '../../shared/services/candidate-mailer.js';
@@ -405,6 +406,32 @@ class ScreeningService {
     }
 
     return { advanced, skipped, errors, interview_ids };
+  }
+
+  // Bulk reject for the Screening & Matching stage — thin wrapper around
+  // candidate-pipeline's fixed-query rejectBulk (which flags the pipeline
+  // stage and flips candidate_screening.decision via rejectScreeningsBulk).
+  // Unlike advanceBulk above, this never loops per candidate.
+  async rejectBulk(job_id, { candidate_ids, decision_reason, decided_by, company_id = null } = {}) {
+    if (!job_id) throw { status: 400, message: 'job_id is required' };
+    if (!Array.isArray(candidate_ids) || candidate_ids.length === 0) {
+      throw { status: 400, message: 'candidate_ids must be a non-empty array' };
+    }
+    const job = await jobModel.getById(job_id);
+    if (!job) throw { status: 404, message: 'Job not found' };
+    if (company_id && job.company_id && job.company_id !== company_id) {
+      throw { status: 403, message: 'Cross-tenant access denied' };
+    }
+
+    const jobStage = await jobStageService.getByJobId(job_id);
+    const screeningStage = jobStage.stages?.find((s) => s.category === 'Screening & Matching');
+    if (!screeningStage) {
+      throw { status: 409, message: 'This job has no Screening & Matching stage configured' };
+    }
+
+    return await CandidatePipelineService.rejectBulk(job_id, candidate_ids, screeningStage.id, {
+      decision_reason, decided_by,
+    });
   }
 
   async setDecision({ screening_id, decision, decision_reason, decided_by, company_id = null }) {

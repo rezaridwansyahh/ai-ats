@@ -22,6 +22,7 @@ router.post('/', candidatePipelineController.create);
 router.post('/:id/stages', candidatePipelineController.addStage);
 router.post('/:id/email', candidatePipelineController.email);
 router.post('/job/:job_id/advance-bulk', candidatePipelineController.advanceBulk);
+router.post('/job/:job_id/reject-bulk', candidatePipelineController.rejectBulk);
 
 router.put('/:id', candidatePipelineController.update);
 

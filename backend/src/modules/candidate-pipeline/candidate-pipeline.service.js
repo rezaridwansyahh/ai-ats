@@ -10,6 +10,7 @@ import interviewModel from '../interview/interview.model.js';
 import assessmentModel from '../assessment/assessment.model.js';
 import backgroundCheckModel from '../background-check/background-check.model.js';
 import offerModel from '../offer/offer.model.js';
+import screeningModel from '../screening/screening.model.js';
 
 class CandidatePipelineService {
   async getAll(company_id) {
@@ -388,7 +389,12 @@ class CandidatePipelineService {
     const result = await CandidatePipeline.markCurrentStageFailedBulk(eligible, currentStage.category, rejection);
 
     try {
-      if (currentStage.category === 'Assessment') {
+      if (currentStage.category === 'Screening & Matching') {
+        await screeningModel.rejectScreeningsBulk(eligible, job.id, {
+          decision_reason: decision?.decision_reason ?? null,
+          decided_by: decision?.decided_by ?? null,
+        });
+      } else if (currentStage.category === 'Assessment') {
         await assessmentModel.rejectCandidateAssessmentsBulk(eligible, job.id, {
             decision_reason: decision?.decision_reason ?? null,
             decided_by: decision?.decided_by ?? null,
