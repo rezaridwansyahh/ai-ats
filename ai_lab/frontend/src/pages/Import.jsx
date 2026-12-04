@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { commitEmployeeImport, previewEmployeeImport, validateEmployeeImport } from '@/api/employee-import';
+import { commitEmployeeImport, downloadImportTemplate, previewEmployeeImport, validateEmployeeImport } from '@/api/employee-import';
 import { Banner, ConfirmStep, IssuesStep, MappingStep, Stepper } from '@/components/import/ImportViews';
 import { decisionPayload, duplicateFields, mappingPayload, unwrap } from '@/components/import/importUtils.js';
 
@@ -15,7 +15,7 @@ export default function ImporExcel() {
   const inputRef = useRef(null);
   const reqRef = useRef(0); // ignores answers of outdated validate requests
 
-  const [step, setStep] = useState(1); 
+  const [step, setStep] = useState(1);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [map, setMap] = useState({});         // header -> field key ('' = ignore)
@@ -24,6 +24,7 @@ export default function ImporExcel() {
   const [report, setReport] = useState(null);
   const [result, setResult] = useState(null);
   const [busy, setBusy] = useState('');       // '' | preview | validate | commit
+  const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
   const [dragging, setDragging] = useState(false);
 
@@ -35,6 +36,26 @@ export default function ImporExcel() {
     reqRef.current += 1;
     setStep(1); setFile(null); setPreview(null); setMap({}); setManual({});
     setDecisions({}); setReport(null); setResult(null); setBusy(''); setError('');
+  };
+
+  const downloadTemplate = async () => {
+    setDownloading(true);
+    setError('');
+    try {
+      const res = await downloadImportTemplate();
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Template_Karyawan_People_Hub.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      setError('Gagal mengunduh template');
+    } finally {
+      setDownloading(false);
+    }
   };
 
   const choose = async (f) => {
@@ -164,9 +185,14 @@ export default function ImporExcel() {
             File template Myralix dikenali otomatis. File lain dipetakan dengan bantuan AI.
           </p>
           <input ref={inputRef} type="file" accept=".xlsx,.csv" className="hidden" onChange={(e) => { choose(e.target.files?.[0]); e.target.value = ''; }} />
-          <Button className="mt-3" disabled={busy === 'preview'} onClick={() => inputRef.current?.click()}>
-            {busy === 'preview' ? 'Membaca file…' : 'Pilih file'}
-          </Button>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <Button disabled={busy === 'preview'} onClick={() => inputRef.current?.click()}>
+              {busy === 'preview' ? 'Membaca file…' : 'Pilih file'}
+            </Button>
+            <Button variant="outline" disabled={downloading || busy === 'preview'} onClick={downloadTemplate}>
+              {downloading ? 'Mengunduh…' : '⇩ Unduh template'}
+            </Button>
+          </div>
           {file && busy === 'preview' && <p className="mt-2 text-xs text-muted-foreground">{file.name}</p>}
         </div>
       )}

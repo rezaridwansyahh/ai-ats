@@ -1,12 +1,5 @@
 import Reminder from './reminder.model.js';
 import Employee from '../employee/employee.model.js';
-import aiService from '../../shared/services/ai.service.js';
-import { referenceDate } from '../employee/employee.service.js';
-import { daysBetween, addMonths } from '../../shared/utils/date.util.js';
-
-const SEGERA = 30;
-const PERHATIAN = 60;
-const MASA_PERCOBAAN = 3;
 import settingService, { resolveReferenceDate } from '../setting/setting.service.js';
 import aiService from '../../shared/services/ai.service.js';
 import { daysBetween, addMonths } from '../../shared/utils/date.util.js';
@@ -24,20 +17,6 @@ const fmtDate = (d) => {
 };
 const addDays = (d, n) => new Date(Date.parse(`${d}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
 
-const level = (left) => (left < 0 ? 'Lewat' : left <= SEGERA ? 'Segera' : left <= PERHATIAN ? 'Perhatian' : null);
-
-function dueDate(e, jenis) {
-  if (e.aktif !== 'Aktif') return null;
-  if (jenis === 'kontrak') return e.akhir_kontrak || null;
-  return e.status === 'PKWTT' && e.tgl_masuk ? addMonths(e.tgl_masuk, MASA_PERCOBAAN) : null;
-}
-
-function reminderFor(e, jenis, ref) {
-  const due = dueDate(e, jenis);
-  if (!due) return null;
-  const left = daysBetween(ref, due);
-  if (jenis === 'kontrak') {
-    const lv = level(left);
 const level = (left, cfg) => (left < 0 ? 'Lewat' : left <= cfg.batas_segera ? 'Segera' : left <= cfg.batas_perhatian ? 'Perhatian' : null);
 
 function dueDate(e, jenis, cfg) {
@@ -59,7 +38,6 @@ function reminderFor(e, jenis, ref, cfg) {
 
 class ReminderService {
   async getAll() {
-    const ref = referenceDate();
     const cfg = await settingService.get();
     const ref = resolveReferenceDate(cfg);
     const [employees, reviews] = await Promise.all([Reminder.getActiveEmployees(), Reminder.getReviews()]);
@@ -68,7 +46,6 @@ class ReminderService {
     const build = (jenis) =>
       employees
         .flatMap((e) => {
-          const r = reminderFor(e, jenis, ref);
           const r = reminderFor(e, jenis, ref, cfg);
           if (!r) return [];
           return [{
@@ -89,7 +66,6 @@ class ReminderService {
 
     return {
       tanggal_acuan: ref,
-      batas: { segera: SEGERA, perhatian: PERHATIAN, masa_percobaan_bulan: MASA_PERCOBAAN },
       batas: { segera: cfg.batas_segera, perhatian: cfg.batas_perhatian, masa_percobaan_bulan: cfg.masa_percobaan },
       kontrak: build('kontrak'),
       percobaan: build('percobaan'),
@@ -104,7 +80,6 @@ class ReminderService {
     const employee = await Employee.getById(id);
     if (!employee) throw { status: 404, message: 'Employee not found' };
 
-    const r = reminderFor(employee, body.jenis, referenceDate());
     const cfg = await settingService.get();
     const r = reminderFor(employee, body.jenis, resolveReferenceDate(cfg), cfg);
     if (!r) throw bad('This employee has no active reminder of that type');

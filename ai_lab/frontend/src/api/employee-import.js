@@ -10,3 +10,4 @@ export const importForm = (file, extra = {}) => {
 export const previewEmployeeImport  = (file) => api.post('/employee-import/preview', importForm(file));
 export const validateEmployeeImport = (file, mapping, decisions = {}) => api.post('/employee-import/validate', importForm(file, { mapping, decisions }));
 export const commitEmployeeImport   = (file, mapping, decisions = {}) => api.post('/employee-import/commit', importForm(file, { mapping, decisions }));
+export const downloadImportTemplate = () => api.get('/employee-import/template', { responseType: 'blob' });

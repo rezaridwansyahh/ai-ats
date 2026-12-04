@@ -6,12 +6,41 @@ import Employee from '../employee/employee.model.js';
 import aiService from '../../shared/services/ai.service.js';
 import { EXPORT_COLUMNS, referenceDate } from '../employee/employee.service.js';
 import { isRealDate } from '../../shared/utils/date.util.js';
+import JSZip from 'jszip';
 
 const MAX_ROWS = 2000;
 const bad = (message) => ({ status: 400, message });
 
 const FIELDS = EXPORT_COLUMNS.map((c) => c.key);
 const LABEL = Object.fromEntries(EXPORT_COLUMNS.map((c) => [c.key, c.header]));
+
+const TEMPLATE_DATES = ['tgl_lahir', 'tgl_masuk', 'akhir_kontrak', 'tgl_keluar'];
+const TEMPLATE_LISTS = {
+  jk: ['Laki-laki', 'Perempuan'],
+  pendidikan: ['SD/SMP', 'SMA/SMK', 'D3', 'S1', 'S2', 'S3'],
+  status: ['PKWTT', 'PKWT', 'Magang'],
+  aktif: ['Aktif', 'Keluar'],
+};
+const TEMPLATE_GUIDE = {
+  nik: ['Tidak', 'Kode karyawan, mis. CS26001. Kosongkan agar dibuat otomatis.'],
+  nama: ['Ya', 'Nama lengkap.'],
+  jk: ['Tidak', 'Laki-laki atau Perempuan.'],
+  tgl_lahir: ['Tidak', 'Format YYYY-MM-DD, mis. 1990-05-17.'],
+  pendidikan: ['Tidak', 'SD/SMP, SMA/SMK, D3, S1, S2, atau S3.'],
+  divisi: ['Tidak', 'Nama divisi, mis. Produksi.'],
+  jabatan: ['Tidak', 'Nama jabatan, mis. Operator Produksi.'],
+  level: ['Tidak', 'Mis. Direktur, Manajer, Supervisor, Staf, Operator.'],
+  atasan: ['Tidak', 'NIK Internal atasan langsung.'],
+  lokasi: ['Tidak', 'Lokasi kerja, mis. Jakarta (Kantor Pusat).'],
+  status: ['Tidak', 'PKWTT (tetap), PKWT (kontrak), atau Magang. Jika kosong dianggap PKWTT.'],
+  tgl_masuk: ['Tidak', 'Format YYYY-MM-DD.'],
+  akhir_kontrak: ['Tidak', 'Format YYYY-MM-DD. Untuk PKWT dan Magang.'],
+  aktif: ['Tidak', 'Aktif atau Keluar. Jika kosong dianggap Aktif.'],
+  tgl_keluar: ['Tidak', 'Format YYYY-MM-DD. Hanya jika status Keluar.'],
+  alasan: ['Tidak', 'Mis. Resign sukarela, Kontrak berakhir, Pensiun.'],
+  email: ['Tidak', 'Email kantor.'],
+};
+
 const FIELD_HELP = {
   nik: 'employee ID number (NIK internal, e.g. CS26001)',
   nama: 'full name',
@@ -31,6 +60,21 @@ const FIELD_HELP = {
   alasan: 'reason for leaving',
   email: 'work email',
 };
+
+async function stripComments(buffer) {
+  const zip = await JSZip.loadAsync(buffer);
+  const relFiles = Object.keys(zip.files).filter((n) => /^xl\/worksheets\/_rels\/.+\.rels$/.test(n));
+  for (const relPath of relFiles) {
+    const rels = await zip.file(relPath).async('string');
+    const cleaned = rels.replace(/<Relationship\b[^>]*Type="[^"]*\/(?:comments|vmlDrawing)"[^>]*\/>/g, '');
+    if (cleaned === rels) continue;
+    zip.file(relPath, cleaned);
+    const sheetPath = relPath.replace('_rels/', '').replace(/\.rels$/, '');
+    const sheet = await zip.file(sheetPath).async('string');
+    zip.file(sheetPath, sheet.replace(/<legacyDrawing\b[^>]*\/>/g, ''));
+  }
+  return zip.generateAsync({ type: 'nodebuffer' });
+}
 
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
 
@@ -101,10 +145,11 @@ export async function parseSheet(file, maxRows = MAX_ROWS) {
       const delimiter = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ',';
       ws = await wb.csv.read(Readable.from(file.buffer), { map: (v) => (v === '' ? null : v), parserOptions: { delimiter } });
     } else {
-      await wb.xlsx.load(file.buffer);
+      await wb.xlsx.load(await stripComments(file.buffer));
       ws = wb.worksheets[0];
     }
-  } catch {
+  } catch (err) {
+    console.error('Spreadsheet parse failed:', err.message);
     throw bad('The file could not be read. Is it a valid .xlsx or .csv?');
   }
   if (!ws) throw bad('The file has no sheet');
@@ -340,6 +385,46 @@ class EmployeeImportService {
       return { import_id: importId, ...plan.counts };
     });
   }
+
+  async template() {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('Data Karyawan', { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = EXPORT_COLUMNS;
+    const head = ws.getRow(1);
+    head.font = { bold: true };
+    head.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFD8F0E4' } };
+    for (const key of TEMPLATE_DATES) ws.getColumn(key).numFmt = 'yyyy-mm-dd';
+
+    for (const [key, values] of Object.entries(TEMPLATE_LISTS)) {
+      const letter = ws.getColumn(key).letter;
+      ws.dataValidations.add(`${letter}2:${letter}${MAX_ROWS + 1}`, {
+        type: 'list',
+        allowBlank: true,
+        formulae: [`"${values.join(',')}"`],
+      });
+    }
+
+    const guide = wb.addWorksheet('Panduan');
+    guide.columns = [{ width: 24 }, { width: 10 }, { width: 80 }];
+    guide.addRow(['Template Impor Karyawan People Hub']).font = { bold: true, size: 14 };
+    guide.addRow([]);
+    [
+      '1. Isi sheet "Data Karyawan" mulai baris 2. Jangan ubah judul kolom di baris 1.',
+      '2. Hanya Nama Lengkap yang wajib. Kolom lain boleh kosong.',
+      '3. Karyawan dicocokkan lewat NIK Internal: impor ulang dengan NIK yang sama memperbarui data, bukan menambah karyawan baru.',
+      '4. Kolom yang tidak dikenal (mis. KTP, NPWP, BPJS, No. HP) diabaikan dan tidak disimpan. Jangan isi data pribadi di file ini.',
+      `5. Maksimal ${MAX_ROWS} baris per file.`,
+    ].forEach((t) => guide.addRow([t]));
+    guide.addRow([]);
+    guide.addRow(['Kolom', 'Wajib', 'Isi']).font = { bold: true };
+    for (const c of EXPORT_COLUMNS) guide.addRow([c.header, ...TEMPLATE_GUIDE[c.key]]);
+
+    return {
+      buffer: Buffer.from(await wb.xlsx.writeBuffer()),
+      filename: 'Template_Karyawan_People_Hub.xlsx',
+    };
+  }
+
 }
 
 export default new EmployeeImportService();
