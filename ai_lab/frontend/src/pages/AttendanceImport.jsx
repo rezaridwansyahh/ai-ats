@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   previewAttendanceImport, validateAttendanceImport, commitAttendanceImport, undoAttendanceImport,
+  downloadAttendanceTemplate,
 } from '@/api/attendance-import';
 import PageHead from '@/components/attendance/PageHead';
 import { Stepper, StepUpload, StepMapping, StepCheck } from '@/components/attendance-import/ImportSteps';
@@ -16,6 +17,7 @@ export default function AttendanceImport() {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
   const [busy, setBusy] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [file, setFile] = useState(null);
   const [preview, setPreview] = useState(null);
   const [mapping, setMapping] = useState([]);
@@ -38,6 +40,25 @@ export default function AttendanceImport() {
       return null;
     } finally {
       setBusy(false);
+    }
+  };
+
+  const downloadTemplate = async () => {
+    setDownloading(true);
+    try {
+      const res = await downloadAttendanceTemplate();
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'Template_Rekap_Kehadiran_People_Hub.xlsx';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch {
+      toast.error('Gagal mengunduh template');
+    } finally {
+      setDownloading(false);
     }
   };
 
@@ -90,7 +111,7 @@ export default function AttendanceImport() {
       <PageHead
         code="M3-02"
         title="Impor mesin absensi"
-        sub={saved ? '' : 'Ekspor dari mesin sidik jari/wajah → data kehadiran harian'}
+        sub={saved ? '' : 'Ekspor mesin absensi atau template rekap harian → data kehadiran harian'}
       />
 
       {saved ? (
@@ -105,7 +126,9 @@ export default function AttendanceImport() {
       ) : (
         <>
           <Stepper step={step} />
-          {step === 1 && <StepUpload busy={busy} onPick={pickFile} />}
+          {step === 1 && (
+            <StepUpload busy={busy} downloading={downloading} onPick={pickFile} onTemplate={downloadTemplate} />
+          )}
           {step === 2 && (
             <StepMapping
               preview={preview}

@@ -7,6 +7,8 @@ const selectCls =
   'h-8 rounded-md border border-input bg-background px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring';
 const th = 'px-3 py-2 text-left font-medium';
 
+const REQUIRED = { mesin: ['pin', 'waktu'], rekap: ['nik', 'tgl', 'status'] };
+
 const TONES = {
   crit: 'border-red-200 bg-red-50 text-red-700',
   warn: 'border-amber-200 bg-amber-50 text-amber-800',
@@ -50,14 +52,15 @@ export function Stepper({ step }) {
   );
 }
 
-export function StepUpload({ busy, onPick }) {
+export function StepUpload({ busy, downloading, onPick, onTemplate }) {
   const inputRef = useRef(null);
   return (
     <div className="rounded-xl border-2 border-dashed border-[#b9d6cc] bg-[#fbfdfc] p-[30px] text-center">
       <div className="text-[30px]">⇪</div>
-      <p className="mt-1"><b>Unggah ekspor mesin absensi</b> (.xlsx / .csv, maksimal 5 MB). Satu baris = satu scan.</p>
+      <p className="mt-1"><b>Unggah file kehadiran</b> (.xlsx / .csv, maksimal 5 MB).</p>
       <p className="mt-1 text-xs text-muted-foreground">
-        Kolom yang dibutuhkan: PIN mesin dan tanggal & jam scan. Tanggal dibaca hari-bulan-tahun (31/10/2026).
+        Template rekap harian: satu baris = satu karyawan per hari (NIK, tanggal, status, jam).
+        Ekspor mesin absensi: satu baris = satu scan (PIN mesin dan tanggal & jam scan, dibaca hari-bulan-tahun, 31/10/2026).
       </p>
       <input
         ref={inputRef}
@@ -70,9 +73,12 @@ export function StepUpload({ busy, onPick }) {
           if (file) onPick(file);
         }}
       />
-      <div className="mt-3">
+      <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
         <Button disabled={busy} onClick={() => inputRef.current?.click()}>
           {busy ? 'Membaca file…' : 'Pilih file'}
+        </Button>
+        <Button variant="outline" disabled={busy || downloading} onClick={onTemplate}>
+          {downloading ? 'Mengunduh…' : '⇩ Unduh template'}
         </Button>
       </div>
     </div>
@@ -82,17 +88,22 @@ export function StepUpload({ busy, onPick }) {
 const SOURCE = { saved: 'Tersimpan', template: 'Cocok nama kolom' };
 
 export function StepMapping({ preview, mapping, busy, onChange, onBack, onNext }) {
+  const mode = preview.mode;
   const has = (field) => mapping.some((m) => m.field === field);
-  const ready = has('pin') && has('waktu');
+  const missing = REQUIRED[mode].filter((k) => !has(k));
+  const ready = missing.length === 0;
+  const labelOf = (key) => preview.fields.find((f) => f.key === key)?.label ?? key;
   const sampleOf = (header) =>
     preview.sample_rows.map((r) => r.cells[header]).filter(Boolean).slice(0, 3).join(', ');
 
   return (
     <>
       <div className="mb-3.5 rounded-[10px] border border-[#cde5dd] bg-[#eaf5f1] px-3.5 py-2.5 text-[13px]">
+        <b>{mode === 'rekap' ? 'Format rekap harian.' : 'Format ekspor mesin absensi.'}</b>{' '}
         {preview.saved_mapping
           ? 'Pemetaan dari impor sebelumnya dipakai ulang karena kolom file sama. Periksa bila perlu.'
           : 'Pemetaan dicocokkan dari nama kolom. Periksa dan ubah bila perlu; pemetaan disimpan per format file agar impor berikutnya tanpa langkah ini.'}
+        {' '}Kolom yang tidak dipetakan diabaikan.
         {' '}File: <span className="font-mono">{preview.file_name}</span> · {preview.total_rows} baris.
       </div>
       <Card className="gap-0 py-0 shadow-none">
@@ -129,9 +140,16 @@ export function StepMapping({ preview, mapping, busy, onChange, onBack, onNext }
         </CardContent>
       </Card>
       {!ready && (
-        <p className="mt-2 text-xs text-destructive">Pilih kolom untuk "PIN mesin" dan "Tanggal & jam scan" sebelum lanjut.</p>
+        <p className="mt-2 text-xs text-destructive">
+          Pilih kolom untuk {missing.map((k) => `"${labelOf(k)}"`).join(', ')} sebelum lanjut.
+        </p>
       )}
-      <StepNav onBack={onBack} onNext={onNext} nextLabel={busy ? 'Memeriksa…' : 'Pasangkan scan →'} disabled={busy || !ready} />
+      <StepNav
+        onBack={onBack}
+        onNext={onNext}
+        nextLabel={busy ? 'Memeriksa…' : mode === 'rekap' ? 'Periksa data →' : 'Pasangkan scan →'}
+        disabled={busy || !ready}
+      />
     </>
   );
 }
@@ -139,7 +157,7 @@ export function StepMapping({ preview, mapping, busy, onChange, onBack, onNext }
 const examples = (list) => list.map((e) => `${e.nama} (${fmtDate(e.tgl)})`).join(', ');
 const info = (text) => <span className="text-xs text-muted-foreground">{text}</span>;
 
-function issueRow(issue, decisions, busy, onDecide) {
+function issueRow(issue, decisions, busy, onDecide, mode) {
   switch (issue.kind) {
     case 'unknown_pin':
       return {
@@ -160,6 +178,13 @@ function issueRow(issue, decisions, busy, onDecide) {
           </select>
         ),
       };
+    case 'unknown_nik':
+      return {
+        key: 'unknown-nik',
+        chip: <Chip tone="crit">NIK tidak dikenal</Chip>,
+        detail: `${issue.count} NIK tidak ada di data karyawan. Contoh: ${issue.examples.map((e) => `${e.nik} (${e.rows} baris)`).join(', ')}`,
+        action: info('Dilewati'),
+      };
     case 'conflict':
       return {
         key: `conflict-${issue.key}`,
@@ -173,15 +198,17 @@ function issueRow(issue, decisions, busy, onDecide) {
             onChange={(e) => onDecide('conflicts', issue.key, e.target.value)}
           >
             <option value="keep">Pertahankan data yang ada</option>
-            <option value="overwrite">Timpa dengan data mesin</option>
+            <option value="overwrite">{mode === 'rekap' ? 'Timpa dengan data rekap' : 'Timpa dengan data mesin'}</option>
           </select>
         ),
       };
     case 'single_scan':
       return {
         key: 'single',
-        chip: <Chip tone="warn">Scan tunggal</Chip>,
-        detail: `${issue.count} hari-orang hanya punya 1 scan → ditandai lupa absen. Contoh: ${examples(issue.examples)}`,
+        chip: <Chip tone="warn">{mode === 'rekap' ? 'Jam tidak lengkap' : 'Scan tunggal'}</Chip>,
+        detail: mode === 'rekap'
+          ? `${issue.count} hari-orang berstatus Hadir tanpa jam masuk atau jam pulang → ditandai lupa absen. Contoh: ${examples(issue.examples)}`
+          : `${issue.count} hari-orang hanya punya 1 scan → ditandai lupa absen. Contoh: ${examples(issue.examples)}`,
         action: info('Disimpan dengan tanda'),
       };
     case 'double_scan':
@@ -202,13 +229,15 @@ function issueRow(issue, decisions, busy, onDecide) {
 }
 
 export function StepCheck({ result, decisions, busy, onDecide, onBack, onNext }) {
-  const rows = result.issues.map((issue) => issueRow(issue, decisions, busy, onDecide));
+  const mode = result.mode;
+  const rows = result.issues.map((issue) => issueRow(issue, decisions, busy, onDecide, mode));
 
   return (
     <>
       <div className="mb-3.5 rounded-[10px] border border-[#f1d3a3] bg-[#fff4e2] px-3.5 py-2.5 text-[13px]">
-        Sistem (bukan AI) memasangkan scan pertama = masuk, scan terakhir = pulang per orang per hari.
-        {' '}{result.scans} scan → {result.days} hari-orang.
+        {mode === 'rekap'
+          ? <>Sistem (bukan AI) memeriksa NIK, tanggal, status, dan jam di tiap baris. {result.scans} baris → {result.days} hari-orang.</>
+          : <>Sistem (bukan AI) memasangkan scan pertama = masuk, scan terakhir = pulang per orang per hari. {result.scans} scan → {result.days} hari-orang.</>}
         {rows.length ? ' Hal yang perlu keputusan:' : ' Tidak ada masalah ditemukan.'}
       </div>
       {rows.length > 0 && (

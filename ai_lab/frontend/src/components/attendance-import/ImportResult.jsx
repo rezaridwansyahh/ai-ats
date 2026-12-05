@@ -5,7 +5,7 @@ import { fmtDate } from '@/components/dashboard/dashboardMetrics.js';
 import { StepNav } from './ImportSteps';
 
 export function StepConfirm({ result, busy, onBack, onSave }) {
-  const { counts, period } = result;
+  const { counts, period, mode } = result;
   return (
     <>
       <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -20,7 +20,9 @@ export function StepConfirm({ result, busy, onBack, onSave }) {
             Data {fmtDate(period.from)} – {fmtDate(period.to)} akan ditambahkan
             {counts.unchanged > 0 && ` (${counts.unchanged} hari-orang tidak berubah)`}
             {counts.skip > 0 && ` dan ${counts.skip} hari-orang dilewati karena sudah ada data lain`}.
-            {' '}Status Hadir diturunkan dari scan; Cuti/Sakit/Izin tetap dari pengajuan yang disetujui.
+            {' '}{mode === 'rekap'
+              ? 'Status, jam masuk, dan jam pulang diambil dari file.'
+              : 'Status Hadir diturunkan dari scan; Cuti/Sakit/Izin tetap dari pengajuan yang disetujui.'}
             {' '}Batch bisa dibatalkan 24 jam.
           </p>
           <StepNav onBack={onBack} onNext={onSave} nextLabel={busy ? 'Menyimpan…' : 'Simpan'} disabled={busy} />
@@ -38,7 +40,7 @@ export function DoneCard({ result, undone, busy, onUndo, onDashboard, onAgain })
         <p className="mb-3 text-sm">
           {undone
             ? 'Data dari impor ini sudah dihapus atau dikembalikan seperti semula.'
-            : `${result.days} hari-orang tersimpan (${result.insert} baru, ${result.update} diperbarui, ${result.flagged} ditandai lupa absen). Pemetaan kolom dan PIN disimpan untuk impor berikutnya.`}
+            : `${result.days} hari-orang tersimpan (${result.insert} baru, ${result.update} diperbarui, ${result.flagged} ditandai lupa absen). ${result.mode === 'rekap' ? 'Pemetaan kolom disimpan' : 'Pemetaan kolom dan PIN disimpan'} untuk impor berikutnya.`}
         </p>
         <div className="flex flex-wrap gap-2">
           {!undone && <Button onClick={onDashboard}>Buka dashboard</Button>}

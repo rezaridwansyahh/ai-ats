@@ -113,6 +113,16 @@ class AttendanceImportModel {
   async markUndone(db, id) {
     await db.query(`UPDATE attendance_import SET undone_at = NOW() WHERE id = $1`, [id]);
   }
+
+  async upsertRekapDay(db, d, importId) {
+    await db.query(`
+      INSERT INTO attendance_day (nik, tgl, status, jam_masuk, jam_pulang, ket, source, import_id)
+      VALUES ($1, $2, $3, $4, $5, $6, 'hr', $7)
+      ON CONFLICT (nik, tgl) DO UPDATE
+      SET status = EXCLUDED.status, jam_masuk = EXCLUDED.jam_masuk, jam_pulang = EXCLUDED.jam_pulang,
+          ket = EXCLUDED.ket, source = 'hr', import_id = EXCLUDED.import_id, updated_at = NOW()
+    `, [d.nik, d.tgl, d.status, d.jam_masuk, d.jam_pulang, d.ket, importId]);
+  }
 }
 
 export default new AttendanceImportModel();
