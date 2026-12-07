@@ -1,56 +1,54 @@
-import { useEffect, useState } from "react"
-import "@/components/landing/landing.css"
+import { useEffect } from "react"
+import { useNavigate } from "react-router-dom"
+import { content } from "@/components/landing/content"
+import { body } from "@/components/landing/styles"
 import LandingNav from "@/components/landing/LandingNav"
 import HeroSection from "@/components/landing/HeroSection"
-import HiringChallengeSection from "@/components/landing/HiringChallengeSection"
-import SolutionSection from "@/components/landing/SolutionSection"
-import HowItWorksSection from "@/components/landing/HowItWorksSection"
-import AIDemoSection from "@/components/landing/AIDemoSection"
-import BusinessImpactSection from "@/components/landing/BusinessImpactSection"
-import ContactSection from "@/components/landing/ContactSection"
-import CTASection from "@/components/landing/CTASection"
+import ProblemSection from "@/components/landing/ProblemSection"
+import AtsSection from "@/components/landing/AtsSection"
+import ProductsSection from "@/components/landing/ProductsSection"
+import PrinciplesSection from "@/components/landing/PrinciplesSection"
+import SecuritySection from "@/components/landing/SecuritySection"
+import PartnersSection from "@/components/landing/PartnersSection"
+import DemoSection from "@/components/landing/DemoSection"
 import FooterSection from "@/components/landing/FooterSection"
 
-export default function LandingPage() {
-  const [scrolled, setScrolled] = useState(false)
+export default function LandingPage({ lang = "en" }) {
+  const t = content[lang]
+  const navigate = useNavigate()
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 60)
-    window.addEventListener("scroll", onScroll)
-    return () => window.removeEventListener("scroll", onScroll)
-  }, [])
+    if (lang === "en" && localStorage.getItem("lang") === "id") navigate("/id", { replace: true })
+  }, [lang, navigate])
 
   useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("v")
-            observer.unobserve(entry.target)
-          }
-        })
-      },
-      { threshold: 0.15 }
-    )
-
-    const elements = document.querySelectorAll(".landing .fi-o")
-    elements.forEach((el) => observer.observe(el))
-
-    return () => observer.disconnect()
-  }, [])
+    document.documentElement.lang = lang
+    document.title = t.title
+    let meta = document.querySelector('meta[name="description"]')
+    if (!meta) {
+      meta = document.createElement("meta")
+      meta.name = "description"
+      document.head.appendChild(meta)
+    }
+    meta.content = t.description
+  }, [lang, t])
 
   return (
-    <div className="landing">
-      <LandingNav scrolled={scrolled} />
-      <HeroSection />
-      <HiringChallengeSection />
-      <SolutionSection />
-      <HowItWorksSection />
-      <AIDemoSection />
-      <BusinessImpactSection />
-      <ContactSection />
-      <CTASection />
-      <FooterSection />
+    <div className={`min-h-screen bg-[#FFF8F0] text-base leading-[1.55] text-[#1E293B] ${body}`}>
+      <header className="bg-[#0A6E5C] text-white">
+        <LandingNav t={t.nav} />
+        <HeroSection t={t.hero} />
+      </header>
+      <main>
+        <ProblemSection t={t.problem} />
+        <AtsSection t={t.ats} />
+        <ProductsSection t={t.products} />
+        <PrinciplesSection t={t.principles} />
+        <SecuritySection t={t.security} />
+        <PartnersSection t={t.partners} />
+        <DemoSection t={t.demo} lang={lang} />
+      </main>
+      <FooterSection t={t.footer} />
     </div>
   )
 }

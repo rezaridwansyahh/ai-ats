@@ -1,57 +1,26 @@
-const FooterLogo = () => (
-  <svg viewBox="0 0 320 42" fill="none" xmlns="http://www.w3.org/2000/svg" style={{ height: 28, width: "auto" }}>
-    <text x="0" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">M</text>
-    <text x="38" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">Y</text>
-    <text x="68" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">R</text>
-    <text x="97" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">A</text>
-    <text x="128" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">L</text>
-    <g transform="translate(153,2)">
-      <path d="M4 0C12 4 20 14 12 18C4 22 12 32 20 36" stroke="#14B8A6" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-      <path d="M20 0C12 4 4 14 12 18C20 22 12 32 4 36" stroke="#F59E0B" strokeWidth="2.2" strokeLinecap="round" fill="none"/>
-      <circle cx="8" cy="9" r="1.8" fill="#F59E0B"/>
-      <circle cx="16" cy="9" r="1.8" fill="#14B8A6"/>
-      <circle cx="12" cy="18" r="2.2" fill="#FFF"/>
-      <circle cx="8" cy="27" r="1.8" fill="#14B8A6"/>
-      <circle cx="16" cy="27" r="1.8" fill="#F59E0B"/>
-    </g>
-    <text x="180" y="34" fontFamily="'DM Serif Display',Georgia,serif" fontSize="38" fill="#FFF">X</text>
-  </svg>
-)
+import { Link } from "react-router-dom"
+import LangLink from "./LangLink"
+import { serif } from "./styles"
 
-export default function FooterSection() {
-  const scrollTo = (e, id) => {
-    e.preventDefault()
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" })
-  }
-
+export default function FooterSection({ t }) {
   return (
-    <footer>
-      <div className="fi2">
-        <div className="fb2">
-          <div><FooterLogo /></div>
-          <p>AI-powered ATS built for Indonesia's talent future. From hiring the right people to helping them succeed.</p>
+    <footer className="bg-[#064E3B] text-[#E2E8F0]">
+      <div className="mx-auto flex max-w-[1200px] flex-wrap gap-8 px-8 py-12">
+        <div className="min-w-0 flex-[1_1_360px]">
+          <img src="/myralix-logo-white.png" alt="Myralix" width={182} height={26} className="mb-4 block h-[26px] w-[182px]" />
+          <p className={`${serif} text-[19px] text-white`}>{t.tagline}</p>
+          <p className="mt-2 text-sm">{t.company}</p>
         </div>
-        <div className="fc2">
-          <h4>Product</h4>
-          <a href="#steps" onClick={(e) => scrollTo(e, "steps")}>How It Works</a>
-          <a href="#impact" onClick={(e) => scrollTo(e, "impact")}>Impact</a>
-          <a href="#">Security</a>
+        <div className="min-w-0 flex-[1_1_360px] text-[15px]">
+          <p className="mb-1.5 font-bold text-white">{t.contactTitle}</p>
+          {t.contact.map((line) => <p key={line}>{line}</p>)}
         </div>
-        <div className="fc2">
-          <h4>Company</h4>
-          <a href="#">Blog</a>
-          <a href="#">Careers</a>
-          <a href="#">Press</a>
-        </div>
-        <div className="fc2">
-          <h4>Support</h4>
-          <a href="#">Help Center</a>
-          <a href="#">API Docs</a>
-          <a href="#contact" onClick={(e) => scrollTo(e, "contact")}>Contact</a>
-          <a href="#">Privacy</a>
+        <div className="flex flex-[0_1_200px] flex-col gap-1.5 text-[15px]">
+          {t.links.map((l) => <a key={l.href} href={l.href} className="text-[#E2E8F0] underline">{l.label}</a>)}
+          <Link to={t.privacy.to} className="text-[#E2E8F0] underline">{t.privacy.label}</Link>
+          <LangLink to={t.switch.to} code={t.switch.code} className="text-[#E2E8F0] underline">{t.switch.label}</LangLink>
         </div>
       </div>
-      <div className="fbt">© 2025 Myralix. All rights reserved. | Transforming Talent Experience with AI</div>
     </footer>
   )
 }

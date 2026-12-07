@@ -1,29 +1,31 @@
-export default function HeroSection() {
-  const scrollToContact = (e) => {
-    e.preventDefault()
-    document.getElementById("contact")?.scrollIntoView({ behavior: "smooth" })
-  }
+import { serif } from "./styles"
 
+export default function HeroSection({ t }) {
   return (
-    <section className="hero" id="home">
-      <div className="hi">
-        <div>
-          <div className="he"><span className="dt"></span>AI-POWERED HR PLATFORM</div>
-          <h1>Transforming Talent Experience with <em>AI</em></h1>
-          <p className="hd">From hiring the right people to helping them succeed. The most intelligent ATS built for Indonesia — reduce time-to-hire by 50%, cut costs, and build teams that thrive.</p>
-          <div className="ha">
-            <a href="#contact" className="ba" onClick={scrollToContact}>Schedule Your Free Demo →</a>
-          </div>
-          <div className="hm">
-            <div className="met"><div className="n">50%</div><div className="l">Faster Hiring</div></div>
-            <div className="met"><div className="n">50%</div><div className="l">Lower Cost-Per-Hire</div></div>
-            <div className="met"><div className="n">3,000+</div><div className="l">Positions Supported</div></div>
-          </div>
-        </div>
-        <div className="hv">
-          <img src="/Myralix_DNA_Helix.svg" alt="Myralix DNA Helix" className="hero-helix" />
+    <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-12 px-8 pb-[88px] pt-[72px]">
+      <div className="min-w-0 flex-[1_1_560px]">
+        <p className="mb-4 text-[13px] uppercase tracking-[0.12em] text-[#CCFBF1]">{t.eyebrow}</p>
+        <h1 className={`${serif} mb-5 text-4xl font-bold leading-[1.12] md:text-[52px]`}>{t.title}</h1>
+        <p className="mb-7 max-w-[600px] text-[19px] text-[#F0FDFA]">{t.text}</p>
+        <div className="flex flex-wrap gap-3">
+          <a href="#demo" className="rounded-lg bg-[#F59E0B] px-[22px] py-3.5 font-bold text-[#1E293B] no-underline hover:bg-[#D97706]">
+            {t.cta}
+          </a>
+          <a href="#ats" className="rounded-lg border-[1.5px] border-white px-[22px] py-[13px] font-bold text-white no-underline hover:bg-white/10">
+            {t.secondary}
+          </a>
         </div>
       </div>
-    </section>
+      <div className="min-w-0 flex-[1_1_380px] rounded-2xl bg-[#064E3B] p-7">
+        <p className="mb-3.5 text-[13px] uppercase tracking-[0.08em] text-[#99F6E4]">{t.panelTitle}</p>
+        <ol className="flex flex-col gap-2.5">
+          {t.steps.map((s) => (
+            <li key={s.title} className="rounded-lg bg-white/10 px-4 py-3">
+              <b>{s.title}</b> · {s.text}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
   )
 }
