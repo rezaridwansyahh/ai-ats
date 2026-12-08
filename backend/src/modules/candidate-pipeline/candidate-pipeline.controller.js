@@ -59,6 +59,19 @@ class CandidatePipelineController {
     }
   }
 
+  async exportByJobId(req, res) {
+    try {
+      const { buffer, filename } = await candidatePipelineService.exportXlsx(
+        req.params.job_id, req.query, req.user?.company_id
+      );
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+      res.send(buffer);
+    } catch (err) {
+      res.status(err.status || 500).json({ message: err.message });
+    }
+  }
+
   async getJobPipelineCounts(req, res) {
     try {
       const counts = await candidatePipelineService.getJobPipelineCounts(req.params.job_id, req.user?.company_id);

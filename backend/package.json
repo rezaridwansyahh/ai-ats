@@ -1,6 +1,6 @@
 {
   "name": "backend",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "main": "index.js",
   "scripts": {
     "test": "node --test --experimental-test-module-mocks \"test/**/*.test.js\"",
@@ -19,6 +19,7 @@
     "crypto": "^1.0.1",
     "docxtemplater": "^3.69.3",
     "dotenv": "^17.3.1",
+    "exceljs": "^4.4.0",
     "express": "^5.2.1",
     "html-to-docx": "^1.1.2",
     "ioredis": "^5.11.1",

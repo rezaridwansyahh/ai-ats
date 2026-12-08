@@ -5,6 +5,7 @@ import screeningService from '../screening/screening.service.js';
 import getDb from '../../config/postgres.js';
 import jobStageService from '../stages/job-stage/job-stage.service.js';
 import jobModel from '../job/job.model.js';
+import { buildCandidateWorkbook, exportFilename, pickScreeningStage, EXPORT_MAX_ROWS } from './candidate-pipeline.xlsx.js';
 
 import interviewModel from '../interview/interview.model.js';
 import assessmentModel from '../assessment/assessment.model.js';
@@ -57,6 +58,48 @@ class CandidatePipelineService {
   async getJobPipelineCounts(job_id, company_id) {
     if (!job_id) throw { status: 400, message: 'job_id is required' };
     return await CandidatePipeline.getJobPipelineCounts(job_id, company_id);
+  }
+
+  // Every candidate matching the same filters as getByJobId (all pages), as
+  // an .xlsx. Returns { buffer, filename }.
+  async exportXlsx(job_id, query = {}, company_id) {
+    if (!job_id) throw { status: 400, message: 'job_id is required' };
+
+    const job = await jobModel.getById(job_id);
+    if (!job || Number(job.company_id) !== Number(company_id)) {
+      throw { status: 404, message: 'Job not found' };
+    }
+
+    const {
+      search, stage_id, min_exp, max_exp, sort,
+      duration_q, min_score, min_salary, max_salary,
+    } = query;
+    const { pipelines, total } = await CandidatePipeline.getByJobId(job_id, company_id, {
+      search, stage_id, min_exp, max_exp, sort,
+      duration_q, min_score, min_salary, max_salary,
+      includeDerived: true,
+    });
+    if (total > EXPORT_MAX_ROWS) {
+      throw {
+        status: 400,
+        message: `Too many candidates to export (${total}). Narrow the filters to ${EXPORT_MAX_ROWS} or fewer.`,
+      };
+    }
+
+    // Second sheet: the screening stage, for exactly the candidates above.
+    const [jobStages, screeningRows] = await Promise.all([
+      jobStageService.getByJobId(job_id),
+      CandidatePipeline.getScreeningExportRows(pipelines.map((p) => p.id)),
+    ]);
+
+    const wb = buildCandidateWorkbook(pipelines, {
+      screeningStage: pickScreeningStage(jobStages?.stages),
+      screeningRows,
+    });
+    return {
+      buffer: Buffer.from(await wb.xlsx.writeBuffer()),
+      filename: exportFilename(job.job_title),
+    };
   }
 
   async getByApplicantId(applicant_id) {

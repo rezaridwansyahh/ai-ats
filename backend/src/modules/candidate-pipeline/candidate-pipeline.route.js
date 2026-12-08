@@ -12,6 +12,7 @@ router.get('/no-applicants', candidatePipelineController.getNoApplicants);
 router.get('/time-to-hire', candidatePipelineController.getTimeToHire);
 router.get('/job/:job_id', candidatePipelineController.getByJobId);
 router.get('/job/:job_id/counts', candidatePipelineController.getJobPipelineCounts);
+router.get('/job/:job_id/export', candidatePipelineController.exportByJobId);
 router.get('/applicant/:applicant_id', candidatePipelineController.getByApplicantId);
 router.get('/:id/stages', candidatePipelineController.getStages);
 router.get('/:id', candidatePipelineController.getById);

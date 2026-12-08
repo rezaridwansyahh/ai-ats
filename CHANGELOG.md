@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.5.2...v1.6.0) (2026-12-08)
+
+### Features
+
+* **export:** Add new crud for export candidate data ([35a7260](https://github.com/rezaridwansyahh/ai-ats/commit/35a726074241dfb15b3cdc7036afe8de57a7f163))
+* **job:** add Excel export button to job detail candidate ([348ae95](https://github.com/rezaridwansyahh/ai-ats/commit/348ae953ba7f0f76e44bdad99233e9e8a9b5e85d))
+
 ## [1.5.2](https://github.com/rezaridwansyahh/ai-ats/compare/v1.5.1...v1.5.2) (2026-12-04)
 
 ### Bug Fixes
