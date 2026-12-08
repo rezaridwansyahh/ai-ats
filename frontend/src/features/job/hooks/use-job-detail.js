@@ -1,12 +1,40 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { getJobById } from '../api/job.api';
 import { getByJobId as getJobChannels } from '@/api/job-sourcing.api';
 import { extractAccountCandidates } from '@/features/job-account/api/account.api';
 import { extractLinkedinApplicants } from '@/api/linkedin.api';
-import { getPaginatedCandidatesByJobId } from '@/api/candidate.api';
+import { getPaginatedCandidatesByJobId, exportCandidatesByJobId } from '@/api/candidate.api';
 
 export const CANDIDATES_PAGE_SIZE = 6;
+
+// With responseType 'blob', an error body arrives as a Blob too, so the
+// server's JSON { message } has to be read out of it.
+async function blobErrorMessage(err) {
+  const data = err.response?.data;
+  if (data instanceof Blob) {
+    try {
+      return JSON.parse(await data.text()).message || err.message;
+    } catch {
+      return err.message;
+    }
+  }
+  return data?.message || err.message;
+}
+
+function saveBlobResponse(res, fallbackFilename) {
+  const match = res.headers?.['content-disposition']?.match(/filename="?([^"]+)"?/);
+  const url = window.URL.createObjectURL(res.data);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = match?.[1] || fallbackFilename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  // Revoke on the next tick; some browsers cancel the download if the URL
+  // disappears in the same task as the click.
+  setTimeout(() => window.URL.revokeObjectURL(url), 0);
+}
 
 // LinkedIn scrape needs a cap; high ≈ "all current applicants".
 const LINKEDIN_SYNC_LIMIT = 100;
@@ -32,6 +60,7 @@ export function useJobDetail(id) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const fetchJob = useCallback(async () => {
     const res = await getJobById(id);
@@ -47,15 +76,21 @@ export function useJobDetail(id) {
     }
   }, [id]);
 
+  // Shared by the list and the Excel export so the file always holds exactly
+  // the candidates the table is filtered to.
+  const candidateFilterParams = useMemo(() => ({
+    search: debouncedCandidateSearch || undefined,
+    duration_q: debouncedDurationFilter || undefined,
+    min_score: minScore > 0 ? minScore : undefined,
+    min_salary: debouncedMinSalary !== '' ? debouncedMinSalary : undefined,
+    max_salary: debouncedMaxSalary !== '' ? debouncedMaxSalary : undefined,
+  }), [debouncedCandidateSearch, debouncedDurationFilter, minScore, debouncedMinSalary, debouncedMaxSalary]);
+
   const fetchCandidates = useCallback(async () => {
     setCandidatesLoading(true);
     try {
       const res = await getPaginatedCandidatesByJobId(id, {
-        search: debouncedCandidateSearch || undefined,
-        duration_q: debouncedDurationFilter || undefined,
-        min_score: minScore > 0 ? minScore : undefined,
-        min_salary: debouncedMinSalary !== '' ? debouncedMinSalary : undefined,
-        max_salary: debouncedMaxSalary !== '' ? debouncedMaxSalary : undefined,
+        ...candidateFilterParams,
         page: candidatePage,
         pageSize: CANDIDATES_PAGE_SIZE,
       });
@@ -67,7 +102,20 @@ export function useJobDetail(id) {
     } finally {
       setCandidatesLoading(false);
     }
-  }, [id, debouncedCandidateSearch, debouncedDurationFilter, minScore, debouncedMinSalary, debouncedMaxSalary, candidatePage]);
+  }, [id, candidateFilterParams, candidatePage]);
+
+  const exportCandidates = async () => {
+    if (exporting) return;
+    setExporting(true);
+    try {
+      const res = await exportCandidatesByJobId(id, candidateFilterParams);
+      saveBlobResponse(res, `candidates_job_${id}.xlsx`);
+    } catch (err) {
+      toast.error('Export failed', { description: (await blobErrorMessage(err)) || 'Try again.' });
+    } finally {
+      setExporting(false);
+    }
+  };
 
   // Job details + posting channels — one-time load, its own loading state.
   // Candidates load separately (below) so searching/paging them doesn't
@@ -191,6 +239,7 @@ export function useJobDetail(id) {
     loading, error,
     syncing, anySyncing, syncableChannels,
     handleResync,
+    exporting, exportCandidates,
     hasActiveCandidateSearch, candidateTotalPages,
   };
 }

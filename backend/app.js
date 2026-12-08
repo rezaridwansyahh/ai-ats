@@ -88,6 +88,8 @@ app.use(cors({
       }
     : true, // dev fallback — reflects request origin, works with credentials
   credentials: true,
+  // Lets the frontend read the server-chosen filename on file downloads.
+  exposedHeaders: ['Content-Disposition'],
 }));
 
 // Route groups that belong to Smart Recruitment are closed when the
