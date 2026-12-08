@@ -177,9 +177,12 @@ class CandidatePipeline {
   // with no page/pageSize at all and still expect every candidate back, so
   // omitting both keeps a NULL limit (Postgres treats LIMIT NULL as
   // unbounded) rather than silently truncating their results to a page.
+  // `includeDerived` keeps exp_years / salary_parsed (the numeric values the
+  // filters run on) on each row; the list endpoint drops them, the Excel
+  // export needs them.
   static async getByJobId(job_id, company_id, {
     search, stage_id, min_exp, max_exp, sort, page, pageSize,
-    duration_q, min_score, min_salary, max_salary,
+    duration_q, min_score, min_salary, max_salary, includeDerived = false,
   } = {}) {
     const limit  = pageSize !== undefined ? Math.min(Math.max(Number(pageSize) || 15, 1), 100) : null;
     const offset = (page !== undefined && limit != null) ? (Math.max(Number(page) || 1, 1) - 1) * limit : 0;
@@ -265,7 +268,9 @@ class CandidatePipeline {
     ]);
 
     const total = result.rows[0]?.total_count ?? 0;
-    const pipelines = result.rows.map(({ total_count, exp_years, salary_parsed, ...rest }) => rest);
+    const pipelines = result.rows.map(({ total_count, exp_years, salary_parsed, ...rest }) => (
+      includeDerived ? { ...rest, exp_years, salary_parsed } : rest
+    ));
     return { pipelines, total };
   }
 
