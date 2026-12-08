@@ -36,7 +36,7 @@ export default function DemoSection({ t, lang }) {
   const [status, setStatus] = useState(null)
   const [errorMessage, setErrorMessage] = useState("")
   const [loading, setLoading] = useState(false)
-  const [showCaptcha, setShowCaptcha] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState(null)
   const captchaRef = useRef(null)
 
   const setField = (field, value) => {
@@ -55,24 +55,13 @@ export default function DemoSection({ t, lang }) {
     return Object.keys(e).length === 0
   }
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setStatus(null)
+    if (RECAPTCHA_SITE_KEY && !captchaToken) return
     if (!validate()) return
-    if (RECAPTCHA_SITE_KEY) setShowCaptcha(true)
-    else send(null)
-  }
 
-  const onCaptchaChange = (token) => {
-    if (!token) return
-    setShowCaptcha(false)
-    captchaRef.current?.reset()
-    send(token)
-  }
-
-  const send = async (captchaToken) => {
     setLoading(true)
-    setStatus(null)
     try {
       await create({
         name: form.name,
@@ -90,6 +79,8 @@ export default function DemoSection({ t, lang }) {
       setStatus("error")
       setErrorMessage(err.response?.data?.message || t.errors.generic)
     } finally {
+      captchaRef.current?.reset()
+      setCaptchaToken(null)
       setLoading(false)
     }
   }
@@ -148,9 +139,15 @@ export default function DemoSection({ t, lang }) {
             {errors.consent && <span className="mt-1 block text-xs font-medium text-[#E11D48]">{errors.consent}</span>}
           </div>
 
-          {showCaptcha && RECAPTCHA_SITE_KEY && (
+          {RECAPTCHA_SITE_KEY && (
             <div className="col-span-full flex justify-center">
-              <ReCAPTCHA ref={captchaRef} sitekey={RECAPTCHA_SITE_KEY} hl={lang} onChange={onCaptchaChange} />
+              <ReCAPTCHA
+                ref={captchaRef}
+                sitekey={RECAPTCHA_SITE_KEY}
+                hl={lang}
+                onChange={setCaptchaToken}
+                onExpired={() => setCaptchaToken(null)}
+              />
             </div>
           )}
 
@@ -163,8 +160,8 @@ export default function DemoSection({ t, lang }) {
 
           <Button
             type="submit"
-            disabled={loading || showCaptcha}
-            className="col-span-full h-auto rounded-lg bg-[#F59E0B] py-3.5 text-base font-bold text-[#1E293B] hover:bg-[#D97706]"
+            disabled={loading || (RECAPTCHA_SITE_KEY && !captchaToken)}
+            className="col-span-full h-auto rounded-lg bg-[#F59E0B] py-3.5 text-base font-bold text-[#1E293B] hover:bg-[#D97706] disabled:opacity-50"
           >
             {loading ? t.sending : t.submit}
           </Button>
