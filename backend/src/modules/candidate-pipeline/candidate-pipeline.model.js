@@ -22,6 +22,9 @@ const CANDIDATE_PIPELINE_SELECT = `
          c.created_at,
          c.updated_at,
          a.email AS candidate_email,
+         -- Careers-form / screening-backfilled number first, then whatever the
+         -- CV parser found on the candidate row.
+         COALESCE(NULLIF(BTRIM(a.phone), ''), NULLIF(BTRIM(c.information->>'phone'), '')) AS candidate_phone,
          COALESCE(js.name, 'Not Started') AS latest_stage_name,
          COALESCE(rsc.name, 'Not Started') AS latest_stage_category,
          CASE
@@ -272,6 +275,30 @@ class CandidatePipeline {
       includeDerived ? { ...rest, exp_years, salary_parsed } : rest
     ));
     return { pipelines, total };
+  }
+
+  // Excel export, screening sheet: AI match, recruiter decision and follow-up
+  // Q&A for the given candidates. At most one row each (candidate_screening
+  // and screening_qa are 1:1), keyed by candidate_id.
+  static async getScreeningExportRows(candidate_ids) {
+    if (!candidate_ids?.length) return [];
+    const result = await getDb().query(`
+      SELECT c.id AS candidate_id,
+             s.overall_score, s.skills_score, s.skills_reason,
+             s.experience_score, s.experience_reason,
+             s.education_score, s.education_reason,
+             s.matched_skills, s.missing_skills, s.custom_criteria_results,
+             s.summary, s.scored_at,
+             cs.decision, cs.decision_reason, cs.decided_at,
+             q.status AS qa_status, q.sent_at AS qa_sent_at, q.responded_at AS qa_responded_at,
+             q.questions AS qa_questions, q.answers AS qa_answers
+      FROM master_candidate c
+      LEFT JOIN candidate_job_score s ON s.applicant_id = c.applicant_id AND s.job_id = c.job_id
+      LEFT JOIN candidate_screening cs ON cs.candidate_id = c.id
+      LEFT JOIN screening_qa q ON q.screening_id = cs.id
+      WHERE c.id = ANY($1::int[])
+    `, [candidate_ids]);
+    return result.rows;
   }
 
   // Header summary (total in pipeline + total hired) for one job — kept

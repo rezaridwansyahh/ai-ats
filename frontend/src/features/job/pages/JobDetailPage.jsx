@@ -38,6 +38,7 @@ export default function JobDetailPage() {
     loading, error,
     syncing, anySyncing, syncableChannels,
     handleResync,
+    exporting, exportCandidates,
     hasActiveCandidateSearch, candidateTotalPages,
   } = useJobDetail(id);
 
@@ -152,6 +153,7 @@ export default function JobDetailPage() {
               filters={candidateFilters}
               pagination={candidatePagination}
               onViewCandidate={handleViewCandidate}
+              exportState={{ exporting, onExport: exportCandidates }}
             />
           </div>
 

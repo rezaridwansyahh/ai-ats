@@ -1,4 +1,4 @@
-import { Loader2, Users, Eye } from 'lucide-react';
+import { Loader2, Users, Eye, Download } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ function scoreTone(score) {
   return 'bg-rose-50 text-rose-700 border-rose-200';
 }
 
-export default function CandidatesCard({ candidates, filters, pagination, onViewCandidate }) {
+export default function CandidatesCard({ candidates, filters, pagination, onViewCandidate, exportState }) {
   const { total: candidateTotal, loading: candidatesLoading, list: candidateList } = candidates;
   const {
     search: candidateSearch, setSearch: setCandidateSearch,
@@ -27,14 +27,32 @@ export default function CandidatesCard({ candidates, filters, pagination, onView
     onClear: onClearFilters,
   } = filters;
   const { page: candidatePage, setPage: setCandidatePage, totalPages: candidateTotalPages } = pagination;
+  const { exporting, onExport } = exportState || {};
 
   return (
     <Card className="py-4 gap-3">
       <CardHeader>
-        <CardTitle className="text-sm flex items-center gap-2">
-          <Users className="h-4 w-4 text-primary" /> Candidates
-          <span className="text-[10px] font-normal text-muted-foreground">{candidateTotal}</span>
-        </CardTitle>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle className="text-sm flex items-center gap-2">
+            <Users className="h-4 w-4 text-primary" /> Candidates
+            <span className="text-[10px] font-normal text-muted-foreground">{candidateTotal}</span>
+          </CardTitle>
+          {onExport && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-[11px] gap-1"
+              onClick={onExport}
+              disabled={exporting || candidatesLoading || candidateTotal === 0}
+              title={hasActiveCandidateSearch ? 'Export the candidates matching the current filters' : 'Export all candidates'}
+            >
+              {exporting
+                ? <Loader2 className="h-3 w-3 animate-spin" />
+                : <Download className="h-3 w-3" />}
+              {exporting ? 'Exporting...' : 'Export Excel'}
+            </Button>
+          )}
+        </div>
 
         <div className="flex flex-wrap items-end gap-3 pt-1">
           <div className="w-[130px]">

@@ -5,7 +5,7 @@ import screeningService from '../screening/screening.service.js';
 import getDb from '../../config/postgres.js';
 import jobStageService from '../stages/job-stage/job-stage.service.js';
 import jobModel from '../job/job.model.js';
-import { buildCandidateWorkbook, exportFilename, EXPORT_MAX_ROWS } from './candidate-pipeline.xlsx.js';
+import { buildCandidateWorkbook, exportFilename, pickScreeningStage, EXPORT_MAX_ROWS } from './candidate-pipeline.xlsx.js';
 
 import interviewModel from '../interview/interview.model.js';
 import assessmentModel from '../assessment/assessment.model.js';
@@ -86,7 +86,16 @@ class CandidatePipelineService {
       };
     }
 
-    const wb = buildCandidateWorkbook(pipelines);
+    // Second sheet: the screening stage, for exactly the candidates above.
+    const [jobStages, screeningRows] = await Promise.all([
+      jobStageService.getByJobId(job_id),
+      CandidatePipeline.getScreeningExportRows(pipelines.map((p) => p.id)),
+    ]);
+
+    const wb = buildCandidateWorkbook(pipelines, {
+      screeningStage: pickScreeningStage(jobStages?.stages),
+      screeningRows,
+    });
     return {
       buffer: Buffer.from(await wb.xlsx.writeBuffer()),
       filename: exportFilename(job.job_title),

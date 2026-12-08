@@ -51,6 +51,11 @@ export const getCandidatesByJobId = (job_id, category = null) => {
 export const getPaginatedCandidatesByJobId = (job_id, params = {}) =>
   api.get(`/candidate-pipeline/job/${job_id}`, { params });
 
+// Job Detail: every candidate matching the same filters as the list above,
+// as an .xlsx file. The server picks the filename (Content-Disposition).
+export const exportCandidatesByJobId = (job_id, params = {}) =>
+  api.get(`/candidate-pipeline/job/${job_id}/export`, { params, responseType: 'blob' });
+
 // Header summary (total in pipeline + total hired) for one job — independent
 // of whatever filter/page the table above is currently showing.
 export const getJobPipelineCounts = (job_id) =>
