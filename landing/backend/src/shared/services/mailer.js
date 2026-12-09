@@ -1,12 +1,15 @@
 import nodemailer from "nodemailer"
 
 const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST,
-  port: Number(process.env.SMTP_PORT) || 465,
-  secure: Number(process.env.SMTP_PORT) === 465,
+  host: "smtp.gmail.com",
+  port: 465,
+  secure: true,
   auth: {
+    type: "OAuth2",
     user: process.env.SMTP_EMAIL,
-    pass: process.env.SMTP_PASSWORD,
+    clientId: process.env.GMAIL_CLIENT_ID,
+    clientSecret: process.env.GMAIL_CLIENT_SECRET,
+    refreshToken: process.env.GMAIL_REFRESH_TOKEN,
   },
 })
 
