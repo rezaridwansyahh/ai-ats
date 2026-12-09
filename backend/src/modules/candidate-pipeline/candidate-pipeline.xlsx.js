@@ -61,9 +61,14 @@ export const EXPORT_COLUMNS = [
   { header: 'Assessment Step',               key: 'assessment_step', width: 17, value: (r) => ASSESSMENT_STEP_LABELS[r.current_step] ?? null },
 ];
 
-// ---- Screening sheet (match + follow-up Q&A) --------------------------------
+// ---- AI Screening sheets (match, follow-up Q&A, application form) -----------
 
-const SCREENING_CATEGORY = 'Screening & Matching';
+export const SHEET_NAMES = {
+  candidates: 'Candidates',
+  matching: 'AI Matching',
+  qna: 'AI Screening - QnA',
+  form: 'AI Screening - Application Form', // exactly Excel's 31-character limit
+};
 
 const DECISION_LABELS = { advance: 'Advance', hold: 'Hold', reject: 'Reject' };
 const QA_STATUS_LABELS = { draft: 'Draft', sent: 'Sent', responded: 'Responded', expired: 'Expired' };
@@ -107,9 +112,14 @@ const qaPairs = (r) => {
 
 const WRAP = { wrapText: true, vertical: 'top' };
 
-const SCREENING_COLUMNS = [
-  { header: 'Name',               key: 'name',              width: 26, value: (r) => text(r.candidate_name) },
-  { header: 'Email',              key: 'email',             width: 30, value: (r) => text(r.candidate_email) },
+// Every AI Screening sheet starts with who the row is.
+const IDENTITY_COLUMNS = [
+  { header: 'Name',  key: 'name',  width: 26, value: (r) => text(r.candidate_name) },
+  { header: 'Email', key: 'email', width: 30, value: (r) => text(r.candidate_email) },
+];
+
+const MATCHING_COLUMNS = [
+  ...IDENTITY_COLUMNS,
   { header: 'AI Match Score',     key: 'match_score',       width: 15, value: (r) => num(r.overall_score) },
   { header: 'Skills Score',       key: 'skills_score',      width: 13, value: (r) => num(r.skills_score) },
   { header: 'Skills Reason',      key: 'skills_reason',     width: 40, value: (r) => text(r.skills_reason), alignment: WRAP },
@@ -124,33 +134,69 @@ const SCREENING_COLUMNS = [
   { header: 'Scored Date',        key: 'scored_at',         width: 13, value: (r) => excelDate(r.scored_at), numFmt: 'yyyy-mm-dd' },
   { header: 'Decision',           key: 'decision',          width: 11, value: (r) => DECISION_LABELS[r.decision] ?? null },
   { header: 'Decision Reason',    key: 'decision_reason',   width: 35, value: (r) => text(r.decision_reason), alignment: WRAP },
+];
+
+const QNA_COLUMNS = [
+  ...IDENTITY_COLUMNS,
   { header: 'QnA Status',         key: 'qa_status',         width: 12, value: (r) => QA_STATUS_LABELS[r.qa_status] ?? 'Not sent' },
   { header: 'QnA Sent Date',      key: 'qa_sent_at',        width: 14, value: (r) => excelDate(r.qa_sent_at), numFmt: 'yyyy-mm-dd' },
   { header: 'QnA Responded Date', key: 'qa_responded_at',   width: 19, value: (r) => excelDate(r.qa_responded_at), numFmt: 'yyyy-mm-dd' },
 ];
 
-// The stage the screening sheet describes: the job's Screening & Matching
-// stage (stage 1 in the standard pipelines), else its first stage.
-export function pickScreeningStage(stages) {
-  if (!Array.isArray(stages) || stages.length === 0) return null;
-  const sorted = [...stages].sort((a, b) => (a.stage_order ?? 0) - (b.stage_order ?? 0));
-  return sorted.find((s) => s.category === SCREENING_CATEGORY) ?? sorted[0];
+// ---- Application form ---------------------------------------------------------
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+const hasSubmittedForm = (r) =>
+  !!r.application_form && typeof r.application_form === 'object' && !Array.isArray(r.application_form);
+
+const flattenFormSchema = (schema) =>
+  (Array.isArray(schema?.sections) ? schema.sections : []).flatMap((s) =>
+    (Array.isArray(s?.fields) ? s.fields : [])
+      .filter((f) => f && typeof f.key === 'string' && f.key)
+      .map((f) => ({ ...f, section: text(s.label) })));
+
+// The form is per job (company form + the job's own questions) and is frozen
+// onto each Q&A when it is sent. The job's current form sets the columns;
+// fields that only exist in older snapshots (form edited after some
+// candidates were sent theirs) are appended so no submitted answer is lost.
+export function applicationFormFields(jobFormSchema, snapshots = []) {
+  const fields = [];
+  const seen = new Set();
+  for (const schema of [jobFormSchema, ...snapshots]) {
+    for (const field of flattenFormSchema(schema)) {
+      if (seen.has(field.key)) continue;
+      seen.add(field.key);
+      fields.push(field);
+    }
+  }
+
+  // Two different fields can share a label (e.g. a job question repeating a
+  // company one); the section name tells them apart.
+  const labelOf = (f) => text(f.label) ?? f.key;
+  const labelCount = new Map();
+  for (const f of fields) labelCount.set(labelOf(f), (labelCount.get(labelOf(f)) || 0) + 1);
+  return fields.map((f) => ({
+    ...f,
+    header: labelCount.get(labelOf(f)) > 1 && f.section ? `${labelOf(f)} (${f.section})` : labelOf(f),
+  }));
 }
 
-// "Stage 1 - AI CV Screening". Excel sheet names cannot contain : \ / ? * [ ]
-// (hence " - " rather than ": ") and are capped at 31 characters.
-export function screeningSheetName(stage) {
-  const label = stage
-    ? `Stage ${stage.stage_order ?? 1} - ${text(stage.name) ?? 'Screening'}`
-    : 'Stage 1 - Screening';
-  return label
-    .replace(/[:\\/?*[\]]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .replace(/^'+|'+$/g, '')
-    .trim()
-    .slice(0, 31)
-    .trim();
+// Answers are written as given. Strings stay text, so ID numbers (16-digit
+// KTP, NPWP, bank accounts) keep every digit; Excel numbers hold only 15.
+function formValue(field, raw) {
+  if (raw == null) return null;
+  if (Array.isArray(raw)) return text(raw.map((v) => String(v).trim()).filter(Boolean).join(', '));
+  const s = text(String(raw));
+  // A date answer is already a calendar day; no timezone shift.
+  if (field.type === 'date' && s && ISO_DATE.test(s)) return new Date(`${s}T00:00:00Z`);
+  return s;
 }
+
+const FORM_COLUMNS = [
+  ...IDENTITY_COLUMNS,
+  { header: 'Form Status', key: 'form_status', width: 14, value: (r) => (hasSubmittedForm(r) ? 'Submitted' : 'Not submitted') },
+];
 
 // ---- Workbook ---------------------------------------------------------------
 
@@ -176,18 +222,22 @@ function addSheet(wb, name, columns, records) {
 
 // rows: CandidatePipeline.getByJobId (with includeDerived).
 // screeningRows: CandidatePipeline.getScreeningExportRows for the same
-// candidates; joined on id so both sheets list candidates in the same order.
-export function buildCandidateWorkbook(rows, { screeningStage = null, screeningRows = [] } = {}) {
+// candidates, joined on id so every sheet lists candidates in the same order.
+// jobFormSchema: the job's current application form (formService.getCombinedForm).
+export function buildCandidateWorkbook(rows, { screeningRows = [], jobFormSchema = null } = {}) {
   const wb = new ExcelJS.Workbook();
   wb.created = new Date();
 
-  addSheet(wb, 'Candidates', EXPORT_COLUMNS, rows);
+  addSheet(wb, SHEET_NAMES.candidates, EXPORT_COLUMNS, rows);
 
   const byCandidate = new Map(screeningRows.map((s) => [Number(s.candidate_id), s]));
   const records = rows.map((r) => {
     const s = byCandidate.get(Number(r.id)) || {};
     return { ...s, candidate_name: r.candidate_name, candidate_email: r.candidate_email, pairs: qaPairs(s) };
   });
+
+  addSheet(wb, SHEET_NAMES.matching, MATCHING_COLUMNS, records);
+
   const maxPairs = records.reduce((m, r) => Math.max(m, r.pairs.length), 0);
   const qaColumns = [];
   for (let i = 0; i < maxPairs; i++) {
@@ -196,7 +246,20 @@ export function buildCandidateWorkbook(rows, { screeningStage = null, screeningR
       { header: `Answer ${i + 1}`,   key: `a${i + 1}`, width: 45, value: (r) => r.pairs[i]?.answer ?? null, alignment: WRAP },
     );
   }
-  addSheet(wb, screeningSheetName(screeningStage), [...SCREENING_COLUMNS, ...qaColumns], records);
+  addSheet(wb, SHEET_NAMES.qna, [...QNA_COLUMNS, ...qaColumns], records);
+
+  const fields = applicationFormFields(
+    jobFormSchema,
+    records.map((r) => r.application_form_schema).filter(Boolean),
+  );
+  const formColumns = fields.map((f, i) => ({
+    header: f.header,
+    key: `form_${i + 1}`,
+    width: Math.min(Math.max(f.header.length + 2, 16), 40),
+    value: (r) => (hasSubmittedForm(r) ? formValue(f, r.application_form[f.key]) : null),
+    ...(f.type === 'date' ? { numFmt: 'yyyy-mm-dd' } : { alignment: WRAP }),
+  }));
+  addSheet(wb, SHEET_NAMES.form, [...FORM_COLUMNS, ...formColumns], records);
 
   return wb;
 }

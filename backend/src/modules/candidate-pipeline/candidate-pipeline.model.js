@@ -277,9 +277,10 @@ class CandidatePipeline {
     return { pipelines, total };
   }
 
-  // Excel export, screening sheet: AI match, recruiter decision and follow-up
-  // Q&A for the given candidates. At most one row each (candidate_screening
-  // and screening_qa are 1:1), keyed by candidate_id.
+  // Excel export, AI Screening sheets: AI match, recruiter decision, follow-up
+  // Q&A and the submitted application form (with the form schema frozen at
+  // send time) for the given candidates. At most one row each
+  // (candidate_screening and screening_qa are 1:1), keyed by candidate_id.
   static async getScreeningExportRows(candidate_ids) {
     if (!candidate_ids?.length) return [];
     const result = await getDb().query(`
@@ -291,7 +292,8 @@ class CandidatePipeline {
              s.summary, s.scored_at,
              cs.decision, cs.decision_reason, cs.decided_at,
              q.status AS qa_status, q.sent_at AS qa_sent_at, q.responded_at AS qa_responded_at,
-             q.questions AS qa_questions, q.answers AS qa_answers
+             q.questions AS qa_questions, q.answers AS qa_answers,
+             q.application_form, q.application_form_schema
       FROM master_candidate c
       LEFT JOIN candidate_job_score s ON s.applicant_id = c.applicant_id AND s.job_id = c.job_id
       LEFT JOIN candidate_screening cs ON cs.candidate_id = c.id
