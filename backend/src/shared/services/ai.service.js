@@ -1,6 +1,7 @@
 import OpenAI from 'openai';
 import { normalizeSkills } from '../../modules/screening/skill-normalizer.js';
 import companyUsageService from '../../modules/company-usage/company-usage.service.js';
+import { isRealDate } from '../utils/date.util.js';
 
 const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
 
@@ -18,6 +19,25 @@ function safeStringArray(value) {
   if (!Array.isArray(value)) return [];
   return value.filter((s) => typeof s === 'string' && s.trim()).map((s) => s.trim());
 }
+
+const EMP_ENUMS = {
+  jk: ['Laki-laki', 'Perempuan'],
+  pendidikan: ['SD/SMP', 'SMA/SMK', 'D3', 'S1', 'S2', 'S3'], // match your form's dropdown
+  level: ['Direktur', 'Manajer', 'Supervisor', 'Staf', 'Operator'],
+  status: ['PKWTT', 'PKWT', 'Magang'],
+  aktif: ['Aktif', 'Keluar'],
+};
+
+const cleanStr = (v) => (typeof v === 'string' && v.trim() ? v.trim() : null);
+const cleanEnum = (v, list) => list.find((x) => x.toLowerCase() === String(v ?? '').trim().toLowerCase()) ?? null;
+const cleanDate = (v) => {
+  const s = cleanStr(v);
+  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && isRealDate(s) ? s : null;
+};
+const cleanEmail = (v) => {
+  const s = cleanStr(v);
+  return s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
+};
 
 class AIService {
   // Centralised usage logger — fire-and-forget, never throws.
@@ -1160,6 +1180,155 @@ Rules:
     }
 
     return { claims };
+  }
+
+  async summarizeEmployee(facts, context = {}) {
+    if (!facts || typeof facts !== 'object') throw new Error('summarizeEmployee: facts are required');
+
+    await companyUsageService.checkBudgetOrThrow(context.company_id);
+
+    const prompt = `Kamu adalah asisten HR. Buat ringkasan profil singkat seorang karyawan dalam Bahasa Indonesia, berdasarkan data berikut.
+
+Aturan:
+- 3 sampai 4 kalimat, satu paragraf, tanpa bullet, tanpa markdown.
+- Hanya gunakan fakta dari data. Jangan mengarang atau menebak.
+- Sebut jabatan, divisi, lokasi, status karyawan, dan masa kerja.
+- Jika ada "kontrak": sebutkan kondisinya dan tanggal akhir kontrak.
+- Jika ada "masa_percobaan": sebutkan apakah masih berjalan dan tanggal berakhirnya.
+- Jika karyawan sudah keluar ("keluar"): sebutkan tanggal dan alasannya.
+- Jika "data_belum_lengkap" tidak kosong: tutup dengan satu kalimat yang menyebut data apa saja yang belum diisi.
+- Semua kondisi dihitung terhadap "tanggal_acuan", bukan tanggal hari ini.
+
+DATA:
+${JSON.stringify(facts, null, 2)}`;
+
+    const response = await openai.chat.completions.create({
+      model: SCORING_MODEL,
+      messages: [{ role: 'user', content: prompt }],
+      temperature: 0.2,
+    });
+
+    await this._logUsage({
+      context,
+      model: SCORING_MODEL,
+      operation: 'summarize_employee',
+      usage: response.usage,
+      request_id: response.id,
+      metadata: context.metadata || null,
+    });
+
+    const summary = response.choices[0]?.message?.content?.trim();
+    if (!summary) throw new Error('summarizeEmployee: model returned an empty summary');
+    return summary;
+  }
+
+  async extractEmployeeFromDocument(fileBuffer, filename, mimetype, context = {}) {
+    if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+      throw new Error('extractEmployeeFromDocument: fileBuffer is required');
+    }
+
+    await companyUsageService.checkBudgetOrThrow(context.company_id);
+
+    const prompt = `Kamu adalah parser formulir data karyawan. Gunakan OCR untuk membaca seluruh dokumen (termasuk kolom dan tabel), lalu kembalikan STRICT JSON saja (tanpa prosa, tanpa markdown):
+
+{
+  "nik": string|null,
+  "nama": string|null,
+  "jk": "Laki-laki"|"Perempuan"|null,
+  "tgl_lahir": "YYYY-MM-DD"|null,
+  "pendidikan": "SD/SMP"|"SMA/SMK"|"D3"|"S1"|"S2"|"S3"|null,
+  "divisi": string|null,
+  "jabatan": string|null,
+  "level": "Direktur"|"Manajer"|"Supervisor"|"Staf"|"Operator"|null,
+  "atasan": string|null,
+  "lokasi": string|null,
+  "status": "PKWTT"|"PKWT"|"Magang"|null,
+  "tgl_masuk": "YYYY-MM-DD"|null,
+  "akhir_kontrak": "YYYY-MM-DD"|null,
+  "aktif": "Aktif"|"Keluar"|null,
+  "tgl_keluar": "YYYY-MM-DD"|null,
+  "alasan": string|null,
+  "email": string|null
+}
+
+Aturan:
+- Isi hanya yang tertulis jelas di dokumen. Jika tidak ada atau tidak terbaca, isi null. Jangan menebak.
+- Semua tanggal diubah ke format YYYY-MM-DD.
+- "atasan" adalah NIK atasan langsung, bukan nama. Jika yang tertulis hanya nama, isi null.
+- "pendidikan": petakan ke nilai terdekat (mis. SMA, SMK, STM -> "SMA/SMK"; D3/Diploma -> "D3"; S1/Sarjana -> "S1").
+- "status": PKWTT = karyawan tetap, PKWT = kontrak, Magang = magang.
+- Tanpa komentar di luar JSON.`;
+
+    const isImage = typeof mimetype === 'string' && mimetype.startsWith('image/');
+
+    let content;
+    let uploadedFile = null;
+    if (isImage) {
+      content = [
+        { type: 'image_url', image_url: { url: `data:${mimetype};base64,${fileBuffer.toString('base64')}` } },
+        { type: 'text', text: prompt },
+      ];
+    } else {
+      try {
+        uploadedFile = await openai.files.create({
+          file: new File([fileBuffer], filename || 'document.pdf', { type: 'application/pdf' }),
+          purpose: 'user_data',
+        });
+      } catch (err) {
+        throw new Error(`extractEmployeeFromDocument: file upload failed — ${err.message}`);
+      }
+      content = [
+        { type: 'file', file: { file_id: uploadedFile.id } },
+        { type: 'text', text: prompt },
+      ];
+    }
+
+    let response;
+    try {
+      response = await openai.chat.completions.create({
+        model: SCORING_MODEL,
+        messages: [{ role: 'user', content }],
+        response_format: { type: 'json_object' },
+        temperature: 0.1,
+      });
+    } finally {
+      if (uploadedFile) openai.files.delete(uploadedFile.id).catch(() => {});
+    }
+
+    await this._logUsage({
+      context,
+      model: SCORING_MODEL,
+      operation: 'extract_employee_document',
+      usage: response.usage,
+      request_id: response.id,
+      metadata: context.metadata || null,
+    });
+
+    let parsed;
+    try {
+      parsed = JSON.parse(response.choices[0]?.message?.content || '{}');
+    } catch {
+      throw new Error('extractEmployeeFromDocument: model returned non-JSON');
+    }
+    return {
+      nik: cleanStr(parsed.nik),
+      nama: cleanStr(parsed.nama),
+      jk: cleanEnum(parsed.jk, EMP_ENUMS.jk),
+      tgl_lahir: cleanDate(parsed.tgl_lahir),
+      pendidikan: cleanEnum(parsed.pendidikan, EMP_ENUMS.pendidikan),
+      divisi: cleanStr(parsed.divisi),
+      jabatan: cleanStr(parsed.jabatan),
+      level: cleanEnum(parsed.level, EMP_ENUMS.level),
+      atasan: cleanStr(parsed.atasan),
+      lokasi: cleanStr(parsed.lokasi),
+      status: cleanEnum(parsed.status, EMP_ENUMS.status),
+      tgl_masuk: cleanDate(parsed.tgl_masuk),
+      akhir_kontrak: cleanDate(parsed.akhir_kontrak),
+      aktif: cleanEnum(parsed.aktif, EMP_ENUMS.aktif),
+      tgl_keluar: cleanDate(parsed.tgl_keluar),
+      alasan: cleanStr(parsed.alasan),
+      email: cleanEmail(parsed.email),
+    };
   }
 
 }

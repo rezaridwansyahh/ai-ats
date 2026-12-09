@@ -49,11 +49,13 @@ import { run as seedBatteryAQuestions } from './assessment-questions/01-battery-
 import { run as seedBatteryBQuestions } from './assessment-questions/02-battery-b.js';
 import { run as seedBatteryCQuestions } from './assessment-questions/03-battery-c.js';
 import { run as seedBatteryDQuestions } from './assessment-questions/04-battery-d.js';
+import employeesData, { COMPANY_ID } from '../data/employees.js';
 
 const seed = async () => {
   await getDb().query('BEGIN');
 
   try {
+    await getDb().query('DELETE FROM master_employee');
     await getDb().query('DELETE FROM company_budgets');
     await getDb().query('DELETE FROM company_usage');
     await getDb().query('DELETE FROM onboarding_assessment_result');
@@ -67,6 +69,7 @@ const seed = async () => {
     await getDb().query('DELETE FROM candidate_onboarding');
     await getDb().query('DELETE FROM candidate_offer');
     await getDb().query('DELETE FROM bg_claim');       
+    await getDb().query('DELETE FROM candidate_assessment');
     await getDb().query('DELETE FROM candidate_bg'); 
     await getDb().query('DELETE FROM candidate_interview');
     await getDb().query('DELETE FROM candidate_screening');
@@ -630,19 +633,35 @@ const seed = async () => {
 
     console.log(`Seeded ${candidateOnboarding.length} onboarding record(s)`);
 
+    const upsertCandidateAssessment = async (candidateId, assessmentId) => {
+      const { rows } = await getDb().query(
+        `INSERT INTO candidate_assessment (candidate_id, job_id, company_id, assessment_id, status)
+        SELECT c.id, c.job_id, j.company_id, $2, 'completed'
+        FROM master_candidate c
+        JOIN core_job j ON j.id = c.job_id
+        WHERE c.id = $1
+        ON CONFLICT (candidate_id, job_id) DO UPDATE SET updated_at = NOW()
+        RETURNING id`,
+        [candidateId, assessmentId]
+      );
+      if (!rows[0]) throw new Error(`Seed: candidate ${candidateId} not found for assessment`);
+      return rows[0].id;
+    };
+
     // 23. core_applicant_assessment — Insights results (assessment_id = 5). Status = 'completed'
     //     so the rows show up directly in Score & Decide. assessor JSONB pre-populates HR notes.
     //     started_at is TIMESTAMP (no TZ) and completed_at is TIMESTAMPTZ — pass the value to
     //     two separate parameters so Postgres can deduce each type independently.
     for (const r of insightsResults) {
+      const caId = await upsertCandidateAssessment(r.candidate_id, r.assessment_id);
       await getDb().query(
         `INSERT INTO core_applicant_assessment (
-           candidate_id, assessment_id, status,
+           candidate_assessment_id, assessment_id, status,
            results, summary, started_at, completed_at, assessment_date
          )
          VALUES ($1, $2, 'completed', $3, $4, $5::timestamp, $6::timestamptz, CURRENT_DATE)`,
         [
-          r.candidate_id, r.assessment_id,
+          caId, r.assessment_id,
           JSON.stringify(buildResultsJSON(r)),
           JSON.stringify(buildSummaryJSON(r)),
           INSIGHTS_COMPLETED_AT,
@@ -654,15 +673,16 @@ const seed = async () => {
 
     // 24. core_applicant_assessment — Battery A dummy results
     for (const r of batteryAResults) {
+      const caId = await upsertCandidateAssessment(r.candidate_id, r.assessment_id);
       await getDb().query(
         `INSERT INTO core_applicant_assessment (
-           candidate_id, assessment_id, status,
+           candidate_assessment_id, assessment_id, status,
            results, summary, started_at, completed_at, assessment_date
          )
          VALUES ($1, $2, 'completed', $3, $4, $5::timestamp, $6::timestamptz, CURRENT_DATE)
-         ON CONFLICT (candidate_id, assessment_id) DO NOTHING`,
+         ON CONFLICT (candidate_assessment_id, assessment_id) DO NOTHING`,
         [
-          r.candidate_id, r.assessment_id,
+          caId, r.assessment_id,
           JSON.stringify(r.results),
           JSON.stringify(r.summary),
           BATTERY_A_COMPLETED_AT,
@@ -712,6 +732,22 @@ const seed = async () => {
         [budget.company_id, budget.month_year, budget.budget_usd, budget.alert_80_sent]
       );
     }
+
+    // 0c. People Hub employees (demo tenant = COMPANY_ID from data/employees.js).
+    for (const e of employeesData) {
+      await getDb().query(
+        `INSERT INTO master_employee (
+           id, company_id, nik, nama, jk, tgl_lahir, pendidikan, divisi, jabatan, level, atasan,
+           lokasi, status, tgl_masuk, akhir_kontrak, aktif, tgl_keluar, alasan, email
+         )
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)`,
+        [
+          e.id, e.company_id, e.nik, e.nama, e.jk, e.tgl_lahir, e.pendidikan, e.divisi, e.jabatan,
+          e.level, e.atasan, e.lokasi, e.status, e.tgl_masuk, e.akhir_kontrak, e.aktif,
+          e.tgl_keluar, e.alasan, e.email,
+        ]
+      );
+    }    
 
     console.log(`Seeded budgets for ${companyBudgetsData.length + unseededCompanies.length} companies`);
 

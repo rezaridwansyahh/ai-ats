@@ -36,14 +36,23 @@ export default [
 
   // People Hub / Attendance entry menus. Names must stay unique across apps:
   // the sidebar routes by menu name.
-  { id: 29, name: 'People Overview' },
-  { id: 30, name: 'Attendance Overview' },
+  { id: 29, name: 'People Overview' },      // ai_lab: Beranda
+  { id: 30, name: 'Attendance Overview' },  // ai_lab: Beranda
 
-  { id: 31, name: 'Employees' },
-  { id: 32, name: 'Workforce Dashboard' },
-  { id: 33, name: 'Reminders' },
-  { id: 34, name: 'Excel Import' },
-  { id: 35, name: 'Document Scan' },
-  { id: 36, name: 'People Settings' },
-  { id: 37, name: 'AI Credits' },
+  // People Hub
+  { id: 31, name: 'Employees' },            // ai_lab: Karyawan
+  { id: 32, name: 'Workforce Dashboard' },  // ai_lab: Dashboard
+  { id: 33, name: 'Reminders' },            // ai_lab: Pengingat
+  { id: 34, name: 'Excel Import' },         // ai_lab: Impor Excel
+  { id: 35, name: 'Document Scan' },        // ai_lab: Scan dokumen
+  { id: 36, name: 'People Settings' },      // ai_lab: Pengaturan
+  { id: 37, name: 'AI Credits' },           // ai_lab: Kredit AI
+
+  // Attendance
+  { id: 38, name: 'Attendance Dashboard' },       // ai_lab: Dashboard
+  { id: 39, name: 'Attendance Recap' },           // ai_lab: Rekap karyawan
+  { id: 40, name: 'Leave & Balance' },            // ai_lab: Cuti & saldo
+  { id: 41, name: 'Attendance Machine Import' },  // ai_lab: Impor mesin absensi
+  { id: 42, name: 'Click Attendance' },           // ai_lab: Absen klik (PWA)
+  { id: 43, name: 'Attendance Settings' },        // ai_lab: Pengaturan
 ];

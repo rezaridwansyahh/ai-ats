@@ -1,4 +1,10 @@
 -- Drop tables in reverse dependency order (most dependent first)
+
+-- ai_lab tables 
+DROP TABLE IF EXISTS employee_ai_summary CASCADE;
+DROP TABLE IF EXISTS employee_import CASCADE;
+DROP TABLE IF EXISTS master_employee CASCADE;
+
 -- Onboarding tables (Migration 010)
 DROP TABLE IF EXISTS onboarding_certificate CASCADE;
 DROP TABLE IF EXISTS onboarding_chat_message CASCADE;
@@ -1499,3 +1505,48 @@ CREATE TABLE interview_pack_outcome (
   UNIQUE(pack_id, pack_candidate_id)
 );
 CREATE INDEX idx_ipo_pack ON interview_pack_outcome(pack_id);
+
+
+-- =============================================================================
+-- PEOPLE HUB (merged from ai_lab)
+-- =============================================================================
+
+CREATE TABLE employee_import (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  file_name VARCHAR(255) NOT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE master_employee (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  nik VARCHAR(30),
+  nama VARCHAR(255) NOT NULL,
+  jk VARCHAR(20),
+  tgl_lahir DATE,
+  pendidikan VARCHAR(50),
+  divisi VARCHAR(100),
+  jabatan VARCHAR(255),
+  level VARCHAR(50),
+  atasan VARCHAR(30),
+  lokasi VARCHAR(100),
+  status VARCHAR(10) NOT NULL DEFAULT 'PKWTT' CHECK (status IN ('PKWTT', 'PKWT', 'Magang')),
+  tgl_masuk DATE,
+  akhir_kontrak DATE,
+  aktif VARCHAR(10) NOT NULL DEFAULT 'Aktif' CHECK (aktif IN ('Aktif', 'Keluar')),
+  tgl_keluar DATE,
+  alasan VARCHAR(50),
+  email VARCHAR(255),
+  import_id INTEGER REFERENCES employee_import(id) ON DELETE SET NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE (company_id, nik)
+);
+CREATE INDEX idx_master_employee_company ON master_employee (company_id);
+
+CREATE TABLE employee_ai_summary (
+  employee_id INTEGER PRIMARY KEY REFERENCES master_employee(id) ON DELETE CASCADE,
+  summary TEXT NOT NULL,
+  generated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
