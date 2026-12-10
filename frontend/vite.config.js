@@ -26,11 +26,6 @@ export default defineConfig({
     "import.meta.env.VITE_APP_VERSION": JSON.stringify(rootPkg.version),
     "import.meta.env.VITE_APP_COMMIT": JSON.stringify(commit),
   },
-  server: {
-    proxy: {
-      '/portal/people-app': { target: 'http://localhost:5174', ws: true },
-    },
-  },
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "./src"),

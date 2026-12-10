@@ -65,7 +65,10 @@ import AdminChangelog from "./pages/AdminChangelog"
 import { RequireSuperAdmin } from "./components/auth/RequireSuperAdmin"
 import AppPickerPage from "./pages/AppPicker"
 import AppComingSoonPage from "./pages/AppComingSoon"
-import PeopleHubPage from "./pages/PeopleHub"
+import PeopleBerandaPage from "./pages/PeopleBeranda"
+import PeopleKaryawanPage from "./pages/PeopleKaryawan"
+import PeopleKaryawanDetailPage from "./pages/PeopleKaryawanDetail"
+import PeopleDemografiPage from "./pages/PeopleDemografi"
 
 function App() {
   return (
@@ -145,8 +148,14 @@ function App() {
         <Route path="/selection/onboarding" element={<OnboardingWorkboard />} />
         <Route path="/selection/onboarding/:onboardingId" element={<OnboardingPage />} />
 
-        {/* People Hub and Attendance Intelligence are granted but not built yet */}
-        <Route path="/people/*" element={<PeopleHubPage />} />
+        {/* People Hub — Beranda, Karyawan, Dashboard. Other /people/* paths fall to the catch-all. */}
+        <Route path="/people" element={<Navigate to="/people/beranda" replace />} />
+        <Route path="/people/beranda" element={<PeopleBerandaPage />} />
+        <Route path="/people/karyawan" element={<PeopleKaryawanPage />} />
+        <Route path="/people/karyawan/:id" element={<PeopleKaryawanDetailPage />} />
+        <Route path="/people/dashboard" element={<PeopleDemografiPage />} />
+
+        {/* Attendance Intelligence is granted but not built yet */}
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}
