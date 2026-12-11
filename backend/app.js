@@ -64,6 +64,7 @@ import chatBotConversation from "./src/modules/chat-bot/conversation/conversatio
 import chatBotMessage from "./src/modules/chat-bot/message/message.route.js";
 import form from "./src/modules/application-form/form.route.js";
 import employee from './src/modules/employee/employee.route.js';
+import peopleSetting from './src/modules/people-setting/people-setting.route.js';
 
 const app = express();
 const api = Router();
@@ -158,6 +159,7 @@ api.use("/chat-bot/conversation", smartRecruitment, chatBotConversation);
 api.use("/chat-bot/message", smartRecruitment, chatBotMessage);
 api.use("/form", smartRecruitment, form);
 api.use('/people-hub/employee', employee);
+api.use('/people-hub/setting', peopleSetting);
 
 app.use(["/api", "/portal/api"], api);
 

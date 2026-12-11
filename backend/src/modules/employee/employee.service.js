@@ -2,6 +2,7 @@ import Employee, { WRITABLE } from './employee.model.js';
 import aiService from '../../shared/services/ai.service.js';
 import { daysBetween, addMonths, isRealDate, today } from '../../shared/utils/date.util.js';
 import ExcelJS from 'exceljs';
+import settingService, { resolveReferenceDate } from '../people-setting/people-setting.service.js';
 
 export const EXPORT_COLUMNS = [
   { header: 'NIK Internal', key: 'nik', width: 12 },
@@ -157,8 +158,9 @@ class EmployeeService {
 
   async summarize(id, companyId, userId) {
     const employee = await this.getById(id, companyId);
+    const cfg = await settingService.get(companyId);
     const summary = await aiService.summarizeEmployee(
-      buildFacts(employee, referenceDate(), CFG),
+      buildFacts(employee, resolveReferenceDate(cfg), cfg),
       { company_id: companyId, user_id: userId, metadata: { employee_id: employee.id } }
     );
     return await Employee.saveSummary(employee.id, summary);

@@ -69,6 +69,7 @@ import PeopleBerandaPage from "./pages/PeopleBeranda"
 import PeopleKaryawanPage from "./pages/PeopleKaryawan"
 import PeopleKaryawanDetailPage from "./pages/PeopleKaryawanDetail"
 import PeopleDemografiPage from "./pages/PeopleDemografi"
+import PeopleSettingPage from "./pages/PeopleSetting"
 
 function App() {
   return (
@@ -154,6 +155,7 @@ function App() {
         <Route path="/people/karyawan" element={<PeopleKaryawanPage />} />
         <Route path="/people/karyawan/:id" element={<PeopleKaryawanDetailPage />} />
         <Route path="/people/dashboard" element={<PeopleDemografiPage />} />
+        <Route path="/people/pengaturan" element={<PeopleSettingPage />} />
 
         {/* Attendance Intelligence is granted but not built yet */}
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
