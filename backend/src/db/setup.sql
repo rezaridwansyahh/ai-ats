@@ -1,6 +1,7 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS reminder_review CASCADE;
 DROP TABLE IF EXISTS employee_ai_summary CASCADE;
 DROP TABLE IF EXISTS employee_import CASCADE;
 DROP TABLE IF EXISTS master_employee CASCADE;
@@ -1549,4 +1550,13 @@ CREATE TABLE employee_ai_summary (
   employee_id INTEGER PRIMARY KEY REFERENCES master_employee(id) ON DELETE CASCADE,
   summary TEXT NOT NULL,
   generated_at TIMESTAMP NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE reminder_review (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
+  jenis VARCHAR(20) NOT NULL CHECK (jenis IN ('kontrak', 'percobaan')),
+  due_date DATE NOT NULL,
+  reviewed_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE (employee_id, jenis, due_date)
 );

@@ -1330,6 +1330,58 @@ Aturan:
       email: cleanEmail(parsed.email),
     };
   }
+  
+  async draftSupervisorReminders(groups, batasRespon, context = {}) {
+    if (!Array.isArray(groups) || groups.length === 0) return [];
+
+    await companyUsageService.checkBudgetOrThrow(context.company_id);
+
+    const prompt = `Kamu adalah staf HR. Tulis satu pesan pengingat singkat untuk setiap atasan di bawah ini, dalam Bahasa Indonesia yang sopan dan profesional.
+
+Setiap pesan:
+- Diawali sapaan dengan nama dan jabatan atasan.
+- Menyebut tiap karyawan bawahannya: nama, jabatan, status kontrak, dan tanggal kontrak berakhir. Jika "kondisi" adalah "sudah lewat", sebutkan bahwa kontrak sudah berakhir.
+- Meminta atasan memberi keputusan (diperpanjang, dijadikan tetap, atau tidak diperpanjang) paling lambat ${batasRespon}.
+- Ditutup dengan ucapan terima kasih.
+- Teks biasa, tanpa markdown, tanpa bullet bertanda bintang. Hanya gunakan fakta dari data, jangan mengarang.
+
+Kembalikan STRICT JSON saja, dengan tepat ${groups.length} pesan, urutannya sama persis dengan data:
+{ "messages": [ "<pesan untuk atasan pertama>", "..." ] }
+
+DATA:
+${JSON.stringify(groups, null, 2)}`;
+
+    const response = await openai.chat.completions.create({
+      model: SCORING_MODEL,
+      messages: [{ role: 'user', content: prompt }],
+      response_format: { type: 'json_object' },
+      temperature: 0.3,
+    });
+
+    await this._logUsage({
+      context,
+      model: SCORING_MODEL,
+      operation: 'draft_supervisor_reminders',
+      usage: response.usage,
+      request_id: response.id,
+      metadata: { supervisors: groups.length, ...(context.metadata || {}) },
+    });
+
+    let parsed;
+    try {
+      parsed = JSON.parse(response.choices[0]?.message?.content || '{}');
+    } catch {
+      throw new Error('draftSupervisorReminders: model returned non-JSON');
+    }
+
+    const messages = Array.isArray(parsed.messages)
+      ? parsed.messages.map((m) => (typeof m === 'string' ? m.trim() : ''))
+      : [];
+    if (messages.length !== groups.length || messages.some((m) => !m)) {
+      throw new Error('draftSupervisorReminders: model returned a wrong number of messages');
+    }
+    return messages;
+  }
 
 }
 
