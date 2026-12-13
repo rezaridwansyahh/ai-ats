@@ -6,6 +6,7 @@ import { AlertCircle, Loader2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
 
 // On mount: if handleExpired just kicked us back here, the redirect happens through
@@ -127,9 +128,8 @@ export function LoginCard() {
               Forgot password?
             </a>
           </div>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             required
             className="h-10 bg-background border-border/80 focus:border-primary transition-colors"
             value={password}
