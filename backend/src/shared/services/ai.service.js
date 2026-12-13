@@ -34,6 +34,12 @@ const cleanDate = (v) => {
   const s = cleanStr(v);
   return s && /^\d{4}-\d{2}-\d{2}$/.test(s) && isRealDate(s) ? s : null;
 };
+
+const cleanNik = (v) => {
+  const s = cleanStr(v)?.replace(/\s+/g, '').toUpperCase() ?? null;
+  return s && !/^\d{16}$/.test(s) ? s : null; 
+};
+
 const cleanEmail = (v) => {
   const s = cleanStr(v);
   return s && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s) ? s : null;
@@ -1311,7 +1317,7 @@ Aturan:
       throw new Error('extractEmployeeFromDocument: model returned non-JSON');
     }
     return {
-      nik: cleanStr(parsed.nik),
+      nik: cleanNik(parsed.nik),
       nama: cleanStr(parsed.nama),
       jk: cleanEnum(parsed.jk, EMP_ENUMS.jk),
       tgl_lahir: cleanDate(parsed.tgl_lahir),
@@ -1319,7 +1325,7 @@ Aturan:
       divisi: cleanStr(parsed.divisi),
       jabatan: cleanStr(parsed.jabatan),
       level: cleanEnum(parsed.level, EMP_ENUMS.level),
-      atasan: cleanStr(parsed.atasan),
+      atasan: cleanNik(parsed.atasan),
       lokasi: cleanStr(parsed.lokasi),
       status: cleanEnum(parsed.status, EMP_ENUMS.status),
       tgl_masuk: cleanDate(parsed.tgl_masuk),
