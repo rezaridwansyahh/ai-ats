@@ -4,14 +4,17 @@ import { sendMail } from "../../shared/services/mailer.js"
 
 const EMAIL_RE = /^\S+@\S+\.\S+$/
 
+// Off unless both keys are set (see config/env.js for where they come from).
+const captchaEnabled = () => !!(process.env.RECAPTCHA_SITE_KEY && process.env.RECAPTCHA_SECRET_KEY)
+
 async function verifyCaptcha(token) {
-  if (!process.env.RECAPTCHA_SECRET) return 
+  if (!captchaEnabled()) return
   if (!token) throw { status: 400, message: "Captcha is required" }
 
   const res = await fetch("https://www.google.com/recaptcha/api/siteverify", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret: process.env.RECAPTCHA_SECRET, response: token }),
+    body: new URLSearchParams({ secret: process.env.RECAPTCHA_SECRET_KEY, response: token }),
   })
   const data = await res.json()
   if (!data.success) throw { status: 400, message: "Captcha verification failed" }
@@ -21,6 +24,12 @@ const esc = (v) =>
   String(v ?? "–").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]))
 
 class LandingService {
+  // Never returns the secret key, only what the widget needs to render.
+  getRecaptchaConfig() {
+    const enabled = captchaEnabled()
+    return { enabled, siteKey: enabled ? process.env.RECAPTCHA_SITE_KEY : null }
+  }
+
     async create({ name, email, company, company_size, interest, consent, captcha_token }) {
     await verifyCaptcha(captcha_token)
     if (!name || !name.trim()) throw { status: 400, message: "Name is required" }

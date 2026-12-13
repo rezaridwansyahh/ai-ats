@@ -1,13 +1,11 @@
-import { useState, useRef } from "react"
+import { useEffect, useState, useRef } from "react"
 import ReCAPTCHA from "react-google-recaptcha"
-import { create } from "@/api/landing.api.js"
+import { create, getRecaptchaConfig } from "@/api/landing.api.js"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { serif } from "./styles"
-
-const RECAPTCHA_SITE_KEY = import.meta.env.VITE_RECAPTCHA_SITE_KEY
 
 const selectClass = "rounded border border-[#CBD5E1] bg-white p-2.5 text-base font-normal"
 const inputClass = "h-auto rounded border-[#CBD5E1] p-2.5 text-base"
@@ -37,7 +35,16 @@ export default function DemoSection({ t, lang }) {
   const [errorMessage, setErrorMessage] = useState("")
   const [loading, setLoading] = useState(false)
   const [captchaToken, setCaptchaToken] = useState(null)
+  const [siteKey, setSiteKey] = useState(null)
   const captchaRef = useRef(null)
+
+  useEffect(() => {
+    let active = true
+    getRecaptchaConfig()
+      .then(({ data }) => { if (active) setSiteKey(data.siteKey) })
+      .catch(() => {}) // the backend still enforces the check on submit
+    return () => { active = false }
+  }, [])
 
   const setField = (field, value) => {
     setForm((f) => ({ ...f, [field]: value }))
@@ -58,7 +65,7 @@ export default function DemoSection({ t, lang }) {
   const handleSubmit = async (e) => {
     e.preventDefault()
     setStatus(null)
-    if (RECAPTCHA_SITE_KEY && !captchaToken) return
+    if (siteKey && !captchaToken) return
     if (!validate()) return
 
     setLoading(true)
@@ -139,11 +146,11 @@ export default function DemoSection({ t, lang }) {
             {errors.consent && <span className="mt-1 block text-xs font-medium text-[#E11D48]">{errors.consent}</span>}
           </div>
 
-          {RECAPTCHA_SITE_KEY && (
+          {siteKey && (
             <div className="col-span-full flex justify-center">
               <ReCAPTCHA
                 ref={captchaRef}
-                sitekey={RECAPTCHA_SITE_KEY}
+                sitekey={siteKey}
                 hl={lang}
                 onChange={setCaptchaToken}
                 onExpired={() => setCaptchaToken(null)}
@@ -160,7 +167,7 @@ export default function DemoSection({ t, lang }) {
 
           <Button
             type="submit"
-            disabled={loading || (RECAPTCHA_SITE_KEY && !captchaToken)}
+            disabled={loading || (siteKey && !captchaToken)}
             className="col-span-full h-auto rounded-lg bg-[#F59E0B] py-3.5 text-base font-bold text-[#1E293B] hover:bg-[#D97706] disabled:opacity-50"
           >
             {loading ? t.sending : t.submit}

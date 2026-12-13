@@ -105,9 +105,11 @@ DATABASEURL=postgresql://postgres:<password>@localhost:5432/ats
 JWT_SECRET=<your_jwt_secret>
 ENCRYPTION_KEY=<your_encryption_key>
 
-# Optional: "I'm not a robot" checkbox on login, register and career pages.
-# Active only when both are set. Use a reCAPTCHA v2 (checkbox) key pair with the
-# app's domain registered, otherwise nobody can pass the check and log in.
+# Optional: "I'm not a robot" checkbox on login, register, career pages and the
+# landing demo form. This file is the only place the keys are read from (the
+# landing backend loads them from here too). Active only when both are set.
+# Use a reCAPTCHA v2 (checkbox) key pair with the app's domain registered,
+# otherwise nobody can pass the check and log in. Add "localhost" for local dev.
 RECAPTCHA_SITE_KEY=<your_site_key>
 RECAPTCHA_SECRET_KEY=<your_secret_key>
 ```

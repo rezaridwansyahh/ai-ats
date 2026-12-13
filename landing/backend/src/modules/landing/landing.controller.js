@@ -1,6 +1,10 @@
 import LandingService from "./landing.service.js"
 
 class LandingController {
+  getRecaptchaConfig(req, res) {
+    res.status(200).json(LandingService.getRecaptchaConfig())
+  }
+
   async create(req, res) {
     try {
       const data = await LandingService.create(req.body)
