@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.2](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.1...v1.8.2) (2026-12-13)
+
+### Bug Fixes
+
+* **candidate-pipeline:** restrict all routes to the caller's company ([004c823](https://github.com/rezaridwansyahh/ai-ats/commit/004c82373648985d4dca1a02a9e5796f337cfff9))
+* **report-candidate:** show only the screening score of the candidate's job ([eb33e04](https://github.com/rezaridwansyahh/ai-ats/commit/eb33e048b4bcb11f4c0032ce9df3e40822058019))
+
 ## [1.8.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.0...v1.8.1) (2026-12-13)
 
 ### Bug Fixes
