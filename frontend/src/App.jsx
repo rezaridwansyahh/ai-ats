@@ -72,6 +72,7 @@ import PeopleDemografiPage from "./pages/PeopleDemografi"
 import PeopleSettingPage from "./pages/PeopleSetting"
 import PeopleNotificationPage from "./pages/PeopleNotification"
 import PeopleImportPage from "./pages/PeopleImport"
+import PeopleScanPage from "./pages/PeopleScan"
 
 function App() {
   return (
@@ -160,6 +161,7 @@ function App() {
         <Route path="/people/pengaturan" element={<PeopleSettingPage />} />
         <Route path="/people/pengingat" element={<PeopleNotificationPage />} />
         <Route path="/people/impor" element={<PeopleImportPage />} />
+        <Route path="/people/scan" element={<PeopleScanPage />} />
 
         {/* Attendance Intelligence is granted but not built yet */}
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
