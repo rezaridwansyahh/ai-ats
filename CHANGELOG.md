@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.8.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.7.0...v1.8.0) (2026-12-13)
+
+### Features
+
+* **auth:** add reCAPTCHA checkbox to login and register ([d91f419](https://github.com/rezaridwansyahh/ai-ats/commit/d91f41921a10f108d5092ddc39c5f661661006e9))
+
+### Bug Fixes
+
+* **frontend:** resolve duplicate sidebar keys and stepper fallback ([82a4bb2](https://github.com/rezaridwansyahh/ai-ats/commit/82a4bb2740837453f979a791a6618f6203460c99))
+
 ## [1.7.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.6.0...v1.7.0) (2026-12-13)
 
 ### Features
