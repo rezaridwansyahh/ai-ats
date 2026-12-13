@@ -3,7 +3,7 @@ import candidatePipelineService from './candidate-pipeline.service.js';
 class CandidatePipelineController {
   async getAll(req, res) {
     try {
-      const pipelines = await candidatePipelineService.getAll(req.user?.company_id);
+      const pipelines = await candidatePipelineService.getAll(req.companyScope);
       res.status(200).json({ message: 'List all candidate pipelines', pipelines });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -22,7 +22,7 @@ class CandidatePipelineController {
   async getSummary(req, res) {
     const query = req.query
     try {
-      const summary = await candidatePipelineService.getSummary(query, req.user?.company_id);
+      const summary = await candidatePipelineService.getSummary(query, req.companyScope);
       res.status(200).json({ message: 'Candidate pipeline summary', summary });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -32,7 +32,7 @@ class CandidatePipelineController {
   async getNoApplicants(req, res) {
     try {
       const days = req.query.days ? Number(req.query.days) : 5;
-      const jobs = await candidatePipelineService.getNoApplicants(req.user?.company_id, days);
+      const jobs = await candidatePipelineService.getNoApplicants(req.companyScope, days);
       res.status(200).json({ message: 'Jobs with no applicants', jobs });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -42,7 +42,7 @@ class CandidatePipelineController {
   async getTimeToHire(req, res) {
     try {
       const days = req.query.days ? Number(req.query.days) : 30;
-      const tth = await candidatePipelineService.getTimeToHire(req.user?.company_id, days);
+      const tth = await candidatePipelineService.getTimeToHire(req.companyScope, days);
       res.status(200).json({ message: 'Time to hire', tth });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -52,7 +52,7 @@ class CandidatePipelineController {
   async getByJobId(req, res) {
     const query = req.query
     try {
-      const { pipelines, total } = await candidatePipelineService.getByJobId(req.params.job_id, query, req.user?.company_id);
+      const { pipelines, total } = await candidatePipelineService.getByJobId(req.params.job_id, query, req.companyScope.company_id);
       res.status(200).json({ message: 'Candidate pipelines for job', pipelines, total });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -62,7 +62,7 @@ class CandidatePipelineController {
   async exportByJobId(req, res) {
     try {
       const { buffer, filename } = await candidatePipelineService.exportXlsx(
-        req.params.job_id, req.query, req.user?.company_id
+        req.params.job_id, req.query, req.companyScope.company_id
       );
       res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
@@ -74,7 +74,7 @@ class CandidatePipelineController {
 
   async getJobPipelineCounts(req, res) {
     try {
-      const counts = await candidatePipelineService.getJobPipelineCounts(req.params.job_id, req.user?.company_id);
+      const counts = await candidatePipelineService.getJobPipelineCounts(req.params.job_id, req.companyScope.company_id);
       res.status(200).json({ message: 'Candidate pipeline counts for job', counts });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
@@ -83,7 +83,7 @@ class CandidatePipelineController {
 
   async getByApplicantId(req, res) {
     try {
-      const pipelines = await candidatePipelineService.getByApplicantId(req.params.applicant_id);
+      const pipelines = await candidatePipelineService.getByApplicantId(req.params.applicant_id, req.companyScope);
       res.status(200).json({ message: 'Candidate pipelines for applicant', pipelines });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });

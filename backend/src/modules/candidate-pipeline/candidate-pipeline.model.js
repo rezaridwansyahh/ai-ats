@@ -65,7 +65,9 @@ const CANDIDATE_PIPELINE_SELECT = `
 `;
 
 class CandidatePipeline {
-  static async getAll(company_id) {
+  // Cross-company reads need an explicit allCompanies: true; a missing
+  // company_id on its own matches nothing.
+  static async getAll({ company_id, allCompanies = false }) {
     const result = await getDb().query(`
       SELECT c.id,
          c.job_id,
@@ -86,9 +88,9 @@ class CandidatePipeline {
       LEFT JOIN job_stage js       ON js.id = c.latest_stage
       LEFT JOIN master_applicant a ON a.id  = c.applicant_id
       JOIN core_job cj ON cj.id = c.job_id
-      WHERE cj.company_id = $1
+      WHERE ($2::boolean OR cj.company_id = $1)
       ORDER BY c.created_at DESC
-    `, [company_id]);
+    `, [company_id, allCompanies]);
     return result.rows;
   }
 
@@ -100,40 +102,40 @@ class CandidatePipeline {
     return result.rows[0];
   }
 
-  static async getSummary(company_id) {
+  static async getSummary({ company_id, allCompanies = false }) {
     const result = await getDb().query(`
       SELECT j.id          AS job_id,
              j.job_title,
              COUNT(c.id)::int AS total
       FROM core_job j
       LEFT JOIN master_candidate c ON c.job_id = j.id
-      WHERE j.company_id = $1
+      WHERE ($2::boolean OR j.company_id = $1)
       GROUP BY j.id, j.job_title
       ORDER BY j.id ASC
-    `, [company_id]);
+    `, [company_id, allCompanies]);
     return result.rows;
   }
 
   // Active jobs that have gone `days` or more with zero candidates —
   // backs the dashboard's "At-Risk" widget.
-  static async getNoApplicants(company_id, days = 5) {
+  static async getNoApplicants({ company_id, allCompanies = false }, days = 5) {
     const result = await getDb().query(`
       SELECT j.id AS job_id, j.job_title, j.created_at
       FROM core_job j
       LEFT JOIN master_candidate c ON c.job_id = j.id
-      WHERE j.company_id = $1
+      WHERE ($3::boolean OR j.company_id = $1)
         AND j.status = 'Active'
         AND j.created_at <= NOW() - ($2 || ' days')::interval
       GROUP BY j.id, j.job_title, j.created_at
       HAVING COUNT(c.id) = 0
       ORDER BY j.created_at ASC
-    `, [company_id, days]);
+    `, [company_id, days, allCompanies]);
     return result.rows;
   }
 
   // Average days from application to the "Hired" stage, over candidates
   // hired in the last `days` — backs the dashboard's TTH stat.
-  static async getTimeToHire(company_id, days = 30) {
+  static async getTimeToHire({ company_id, allCompanies = false }, days = 30) {
     const result = await getDb().query(`
       SELECT
         AVG(EXTRACT(EPOCH FROM (s.created_at - mc.date)) / 86400.0) AS avg_days,
@@ -143,10 +145,10 @@ class CandidatePipeline {
       JOIN master_candidate mc ON mc.id = s.candidate_id
       JOIN core_job cj ON cj.id = mc.job_id
       WHERE js.name ILIKE 'hired'
-        AND cj.company_id = $1
+        AND ($3::boolean OR cj.company_id = $1)
         AND s.created_at >= NOW() - ($2 || ' days')::interval
         AND mc.date IS NOT NULL
-    `, [company_id, days]);
+    `, [company_id, days, allCompanies]);
     const row = result.rows[0];
     return {
       avg_days: row?.avg_days != null ? Number(row.avg_days) : null,
@@ -154,7 +156,7 @@ class CandidatePipeline {
     };
   }
 
-  static async getSummaryFiltered(category, company_id) {
+  static async getSummaryFiltered(category, { company_id, allCompanies = false }) {
     const result = await getDb().query(`
       SELECT j.id AS job_id,
              j.job_title,
@@ -163,10 +165,10 @@ class CandidatePipeline {
       LEFT JOIN master_candidate c ON c.job_id = j.id
       LEFT JOIN job_stage js ON js.id = c.latest_stage
       LEFT JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
-      WHERE rsc.name = $1 AND j.company_id = $2
+      WHERE rsc.name = $1 AND ($3::boolean OR j.company_id = $2)
       GROUP BY j.id, j.job_title
       ORDER BY j.id ASC
-    `, [category, company_id]);
+    `, [category, company_id, allCompanies]);
 
     return result.rows;
   }
@@ -328,15 +330,16 @@ class CandidatePipeline {
     return result.rows;
   }
 
-  static async getByApplicantId(applicant_id) {
+  static async getByApplicantId(applicant_id, { company_id, allCompanies = false }) {
     const result = await getDb().query(`
       SELECT c.id, c.job_id, c.applicant_id, c.latest_stage, c.created_at,
              j.job_title, j.status AS job_status
       FROM master_candidate c
       JOIN core_job j ON j.id = c.job_id
       WHERE c.applicant_id = $1
+        AND ($3::boolean OR j.company_id = $2)
       ORDER BY c.created_at DESC
-    `, [applicant_id]);
+    `, [applicant_id, company_id, allCompanies]);
     return result.rows;
   }
 

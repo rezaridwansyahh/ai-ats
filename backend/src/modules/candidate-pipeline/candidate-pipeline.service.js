@@ -15,8 +15,9 @@ import offerModel from '../offer/offer.model.js';
 import screeningModel from '../screening/screening.model.js';
 
 class CandidatePipelineService {
-  async getAll(company_id) {
-    return await CandidatePipeline.getAll(company_id);
+  // `scope` is { company_id, allCompanies }, see candidate-pipeline.middleware.js.
+  async getAll(scope) {
+    return await CandidatePipeline.getAll(scope);
   }
 
   async getById(id) {
@@ -25,18 +26,18 @@ class CandidatePipelineService {
     return pipeline;
   }
 
-  async getSummary(query, company_id) {
+  async getSummary(query, scope) {
     const { category } = query
-    if(category) return await CandidatePipeline.getSummaryFiltered(category, company_id);
-    return await CandidatePipeline.getSummary(company_id);
+    if(category) return await CandidatePipeline.getSummaryFiltered(category, scope);
+    return await CandidatePipeline.getSummary(scope);
   }
 
-  async getNoApplicants(company_id, days) {
-    return await CandidatePipeline.getNoApplicants(company_id, days);
+  async getNoApplicants(scope, days) {
+    return await CandidatePipeline.getNoApplicants(scope, days);
   }
 
-  async getTimeToHire(company_id, days) {
-    return await CandidatePipeline.getTimeToHire(company_id, days);
+  async getTimeToHire(scope, days) {
+    return await CandidatePipeline.getTimeToHire(scope, days);
   }
 
   async getByJobId(job_id, query, company_id) {
@@ -104,9 +105,9 @@ class CandidatePipelineService {
     };
   }
 
-  async getByApplicantId(applicant_id) {
+  async getByApplicantId(applicant_id, scope) {
     if (!applicant_id) throw { status: 400, message: 'applicant_id is required' };
-    return await CandidatePipeline.getByApplicantId(applicant_id);
+    return await CandidatePipeline.getByApplicantId(applicant_id, scope);
   }
 
   async create({ applicant_id, job_id }) {
