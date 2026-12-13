@@ -17,12 +17,10 @@ import { CheckIcon, LoaderCircleIcon } from 'lucide-react'
 import { Badge } from "@/components/reui/badge"
 
 export function Pattern({ candidate, stages, activeStep, onActiveStepChange }) {
-  const defaultStep = stages?.findIndex(stage => stage.stage_id === candidate?.latest_stage) + 1 ?? 0;
-
   // Fix: Update activeStep when data loads
   useEffect(() => {
-    const calculatedStep = stages?.findIndex(stage => stage.stage_id === candidate?.latest_stage) + 1 ?? 0;
-    if (calculatedStep !== -1 && calculatedStep !== activeStep) {
+    const calculatedStep = (stages?.findIndex(stage => stage.stage_id === candidate?.latest_stage) ?? -1) + 1;
+    if (calculatedStep !== activeStep) {
       onActiveStepChange(calculatedStep);
     }
   }, [stages, candidate]);

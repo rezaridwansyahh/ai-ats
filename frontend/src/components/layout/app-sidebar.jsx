@@ -13,7 +13,7 @@ import {
   SidebarFooter,
 } from '@/components/ui/sidebar';
 import {
-  Home, Settings, Package, Briefcase, ClipboardList,
+  Home, Settings, Package, Briefcase,
   FileText, Search, Stethoscope, FileSignature, UserCheck,
   BarChart3, Brain, ShieldCheck, Megaphone, Users, Bell,
   ChevronDown, Sparkles, Mail, GitBranch, Activity, Workflow,
@@ -42,7 +42,6 @@ const iconMap = {
   'Campaigns':          Megaphone,
   'AI Screening':       Brain,
   'Interview':          UserCheck,
-  'Psych Assessment':   ClipboardList,
   'Medical Assessment': Activity,
   'Medical (MCU)':      Stethoscope,
   'Background Check':   ShieldCheck,
@@ -82,7 +81,6 @@ const DISPLAY_NAME_MAP = {
   'Source Candidate':   'Search & Outreach',
   'Search & Outreach':  'Search & Outreach',
   'Psych Assessment':   'Psychological Ass.',
-  'People Overview':     'Overview',
   'Attendance Overview': 'Overview',
 
   'People Overview':     'Beranda',
@@ -117,7 +115,6 @@ const routeMap = {
   'Background Check': '/selection/background-check',
   'Offer & Contract': '/selection/offer-contract',
   'Onboarding':        '/selection/onboarding',
-  'People Overview':   '/people',
   'Attendance Overview': '/attendance',
 
   'People Overview':     '/people/beranda',
