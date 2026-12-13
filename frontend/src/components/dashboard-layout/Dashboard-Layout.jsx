@@ -35,6 +35,7 @@ const BREADCRUMB_MAP = {
   '/people/dashboard':           ['People Hub', 'Dashboard'],
   '/people/pengaturan': ['People Hub', 'Pengaturan'],
   '/people/pengingat': ['People Hub', 'Pengingat'],
+  '/people/impor': ['People Hub', 'Impor Excel'],
 } 
 
 function resolveBreadcrumbs(pathname) {
