@@ -1,11 +1,13 @@
 import { useState } from "react"
 import { useNavigate } from "react-router-dom"
-import { registerUser, loginUser } from "@/services/auth"
+import { registerUser } from "@/services/auth"
 
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
+import { RecaptchaField } from "@/components/auth/RecaptchaField"
+import { useRecaptcha } from "@/hooks/useRecaptcha"
 
 export function RegisterCard() {
   const [username, setUsername] = useState("")
@@ -16,24 +18,26 @@ export function RegisterCard() {
   const [error, setError] = useState("")
 
   const navigate = useNavigate()
+  const recaptcha = useRecaptcha()
 
   const handleSubmitRegister = async (e) => {
     e.preventDefault()
     setError("")
+    if (recaptcha.missing) {
+      setError("Please confirm you're not a robot.")
+      return
+    }
     setLoading(true)
 
     try {
-      await registerUser({
+      const res = await registerUser({
         username,
         email,
         password,
-        company_name: companyName
+        company_name: companyName,
+        recaptcha_token: recaptcha.token
       });
 
-      // Registering only creates the account + company; it doesn't return a
-      // full session (role, permissions). Log in right after with the same
-      // credentials to get those, exactly like a normal login would.
-      const res = await loginUser({ email, password });
       localStorage.setItem('token', res.token)
       localStorage.setItem('user', JSON.stringify(res.user ?? null))
       localStorage.setItem('role', JSON.stringify(res.role ?? []))
@@ -43,6 +47,7 @@ export function RegisterCard() {
       navigate("/dashboard");
     } catch (err) {
       setError(err.response?.data?.message || "Registration failed")
+      recaptcha.reset()
     } finally {
       setLoading(false)
     }
@@ -116,6 +121,16 @@ export function RegisterCard() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+
+        <RecaptchaField
+          enabled={recaptcha.enabled}
+          siteKey={recaptcha.siteKey}
+          widgetRef={recaptcha.widgetRef}
+          onChange={(token) => {
+            recaptcha.setToken(token)
+            if (token) setError("")
+          }}
+        />
 
         {error && (
           <div className="flex items-center gap-2 px-3 py-2.5 rounded-lg bg-red-50 border border-red-100 text-red-600 animate-scale-in">

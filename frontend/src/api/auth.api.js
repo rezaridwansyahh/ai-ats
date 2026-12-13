@@ -17,3 +17,6 @@ const authApi = axios.create({
 // reading `.data` and the catch branch can keep reading `err.response.data.message`.
 export const login    = (data) => authApi.post("/auth/login",    data);
 export const register = (data) => authApi.post("/auth/register", data);
+
+// { enabled, siteKey } — enabled is false unless the backend has both reCAPTCHA keys.
+export const getRecaptchaConfig = () => authApi.get("/auth/recaptcha-config");

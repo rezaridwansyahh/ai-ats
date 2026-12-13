@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PasswordInput } from "@/components/ui/password-input"
 import { Label } from "@/components/ui/label"
+import { RecaptchaField } from "@/components/auth/RecaptchaField"
+import { useRecaptcha } from "@/hooks/useRecaptcha"
 
 // On mount: if handleExpired just kicked us back here, the redirect happens through
 // window.location which wipes any React error state. handleExpired clears `token` +
@@ -36,6 +38,7 @@ export function LoginCard() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState("")
   const navigate = useNavigate();
+  const recaptcha = useRecaptcha();
 
   useEffect(() => {
     const hint = consumeExpiredRedirectHint();
@@ -45,12 +48,17 @@ export function LoginCard() {
   const handleSubmitLogin = async (e) => {
     e.preventDefault()
     setError("")
+    if (recaptcha.missing) {
+      setError("Please confirm you're not a robot.")
+      return
+    }
     setLoading(true)
 
     try {
       const res = await loginUser({
         email,
-        password
+        password,
+        recaptcha_token: recaptcha.token
       });
 
       // Guard against a backend response that's missing the JWT — without this we'd
@@ -76,6 +84,7 @@ export function LoginCard() {
         || err.message
         || "Invalid email or password"
       )
+      recaptcha.reset()
     } finally {
       setLoading(false)
     }
@@ -136,6 +145,16 @@ export function LoginCard() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
+
+        <RecaptchaField
+          enabled={recaptcha.enabled}
+          siteKey={recaptcha.siteKey}
+          widgetRef={recaptcha.widgetRef}
+          onChange={(token) => {
+            recaptcha.setToken(token)
+            if (token) setError("")
+          }}
+        />
 
         {/* Error state */}
         {error && (

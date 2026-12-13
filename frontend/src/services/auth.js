@@ -9,7 +9,8 @@ export const loginUser = async (payload) => {
 
 export const registerUser = async (payload) => {
   const { data } = await register(payload);
-  return data.user;
+  setAuthToken(data.session.token);
+  return data.session;
 };
 
 export const logoutUser = () => {

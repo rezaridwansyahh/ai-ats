@@ -104,6 +104,12 @@ Backend config lives in `backend/.env.dev`:
 DATABASEURL=postgresql://postgres:<password>@localhost:5432/ats
 JWT_SECRET=<your_jwt_secret>
 ENCRYPTION_KEY=<your_encryption_key>
+
+# Optional: "I'm not a robot" checkbox on login, register and career pages.
+# Active only when both are set. Use a reCAPTCHA v2 (checkbox) key pair with the
+# app's domain registered, otherwise nobody can pass the check and log in.
+RECAPTCHA_SITE_KEY=<your_site_key>
+RECAPTCHA_SECRET_KEY=<your_secret_key>
 ```
 
 ## First-Time Setup
