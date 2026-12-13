@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.7.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.6.0...v1.7.0) (2026-12-13)
+
+### Features
+
+* **frontend:** add show/hide toggle to password fields ([172a3d4](https://github.com/rezaridwansyahh/ai-ats/commit/172a3d44962c1715f9c160049b0ee2c69f32cc35))
+
+### Bug Fixes
+
+* **people-hub:** add missing database migration and run it on deploy ([2f12fdc](https://github.com/rezaridwansyahh/ai-ats/commit/2f12fdcd03355451ec9d5fb25ddd1a2047c10691))
+
 ## [1.6.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.5.2...v1.6.0) (2026-12-08)
 
 ### Features
