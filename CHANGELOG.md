@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.1](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.0...v1.8.1) (2026-12-13)
+
+### Bug Fixes
+
+* **landing:** read reCAPTCHA keys from the shared backend env file ([b883b85](https://github.com/rezaridwansyahh/ai-ats/commit/b883b85ea01e954cc99dbb96916c0efc32f105d2))
+
 ## [1.8.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.7.0...v1.8.0) (2026-12-13)
 
 ### Features
