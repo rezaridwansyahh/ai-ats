@@ -1,5 +1,5 @@
 import { useEffect, useCallback, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   Loader2, AlertTriangle, ArrowLeft, MessageSquare, ArrowRight, MapPin, Save, Send, ChevronUp,
   Briefcase, FileText, Wand2, Workflow, Megaphone, Sparkles, Calendar as CalendarIcon, Download,
@@ -19,6 +19,7 @@ import { getProgress, downloadCandidateCv } from '@/api/candidate.api';
 export default function ReportCandidateDetailPage() {
   const { candidateId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [candidate, setCandidate] = useState('');
   const [stages, setStages] = useState([]);
@@ -97,8 +98,8 @@ export default function ReportCandidateDetailPage() {
       <div className="sticky top-[52px] z-10 bg-background/95 backdrop-blur-sm -mt-5 -mx-5 px-5 pt-5 pb-5 border-b border-border/60 space-y-3">
         {/* Action row */}
         <div className="flex items-center justify-between gap-3 flex-wrap">
-          <Button variant="ghost" size="sm" className="text-xs" onClick={() => navigate('/report-candidate')}>
-            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Jobs
+          <Button variant="ghost" size="sm" className="text-xs" onClick={() => navigate(`/report-candidate${location.state?.listSearch ?? ''}`)}>
+            <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Candidates
           </Button>
         </div>
       </div>

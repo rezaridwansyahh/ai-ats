@@ -9,8 +9,10 @@ export const updateCandidateStatus = (id, status) =>
 export const deleteCandidate = (id) =>
   api.delete(`/candidate/${id}`);
 
-export const getAll = () =>
-  api.get(`/candidate-pipeline/`);
+// Report Candidate list: one page of the company's candidates.
+// params: page, pageSize, search (candidate name). Responds with `total`.
+export const getAll = (params = {}) =>
+  api.get(`/candidate-pipeline/`, { params });
 
 export const downloadCandidateCv = (applicantId) =>
   api.get(`/applicant/${applicantId}/cv`, { responseType: 'blob' });

@@ -16,8 +16,8 @@ import screeningModel from '../screening/screening.model.js';
 
 class CandidatePipelineService {
   // `scope` is { company_id, allCompanies }, see candidate-pipeline.middleware.js.
-  async getAll(scope) {
-    return await CandidatePipeline.getAll(scope);
+  async getAll(scope, { search, page, pageSize } = {}) {
+    return await CandidatePipeline.getAll(scope, { search, page, pageSize });
   }
 
   async getById(id) {

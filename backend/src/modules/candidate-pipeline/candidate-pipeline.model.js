@@ -67,31 +67,42 @@ const CANDIDATE_PIPELINE_SELECT = `
 class CandidatePipeline {
   // Cross-company reads need an explicit allCompanies: true; a missing
   // company_id on its own matches nothing.
-  static async getAll({ company_id, allCompanies = false }) {
-    const result = await getDb().query(`
-      SELECT c.id,
-         c.job_id,
-         cj.job_title,
-         c.name AS candidate_name,
-         c.last_position,
-         c.address,
-         c.education,
-         c.information,
-         c.date,
-         c.attachment,
-         c.latest_stage,
-         c.created_at,
-         c.updated_at,
-         a.email AS candidate_email,
-         COALESCE(js.name, 'Not Started') AS latest_stage_name
-      FROM master_candidate c
-      LEFT JOIN job_stage js       ON js.id = c.latest_stage
-      LEFT JOIN master_applicant a ON a.id  = c.applicant_id
-      JOIN core_job cj ON cj.id = c.job_id
-      WHERE ($2::boolean OR cj.company_id = $1)
-      ORDER BY c.created_at DESC
-    `, [company_id, allCompanies]);
-    return result.rows;
+  static async getAll({ company_id, allCompanies = false }, { search, page, pageSize } = {}) {
+    const limit  = Math.min(Math.max(Math.trunc(Number(pageSize)) || 10, 1), 100);
+    const offset = (Math.min(Math.max(Math.trunc(Number(page)) || 1, 1), 1_000_000) - 1) * limit;
+    // Escaped so that "%" and "_" are searched for literally.
+    const searchParam = search ? `%${String(search).replace(/[\\%_]/g, '\\$&')}%` : null;
+
+    // The total is counted separately so it stays correct when the requested
+    // page is past the end. The id tie-breaker keeps rows that share a
+    // created_at (bulk imports) from repeating or going missing between pages.
+    const [list, count] = await Promise.all([
+      getDb().query(`
+        SELECT c.id,
+               cj.job_title,
+               c.name AS candidate_name,
+               c.last_position,
+               c.address,
+               a.email AS candidate_email,
+               COALESCE(js.name, 'Not Started') AS latest_stage_name
+        FROM master_candidate c
+        JOIN core_job cj ON cj.id = c.job_id
+        LEFT JOIN job_stage js       ON js.id = c.latest_stage
+        LEFT JOIN master_applicant a ON a.id  = c.applicant_id
+        WHERE ($2::boolean OR cj.company_id = $1)
+          AND ($3::text IS NULL OR c.name ILIKE $3)
+        ORDER BY c.created_at DESC, c.id DESC
+        LIMIT $4 OFFSET $5
+      `, [company_id, allCompanies, searchParam, limit, offset]),
+      getDb().query(`
+        SELECT COUNT(*)::int AS total
+        FROM master_candidate c
+        JOIN core_job cj ON cj.id = c.job_id
+        WHERE ($2::boolean OR cj.company_id = $1)
+          AND ($3::text IS NULL OR c.name ILIKE $3)
+      `, [company_id, allCompanies, searchParam]),
+    ]);
+    return { pipelines: list.rows, total: count.rows[0].total };
   }
 
   static async getById(id) {

@@ -3,8 +3,8 @@ import candidatePipelineService from './candidate-pipeline.service.js';
 class CandidatePipelineController {
   async getAll(req, res) {
     try {
-      const pipelines = await candidatePipelineService.getAll(req.companyScope);
-      res.status(200).json({ message: 'List all candidate pipelines', pipelines });
+      const { pipelines, total } = await candidatePipelineService.getAll(req.companyScope, req.query);
+      res.status(200).json({ message: 'List all candidate pipelines', pipelines, total });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
     }
