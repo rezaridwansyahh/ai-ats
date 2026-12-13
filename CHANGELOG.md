@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.8.3](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.2...v1.8.3) (2026-12-13)
+
+### Performance
+
+* **report-candidate:** paginate and search candidates on the server ([ec54a05](https://github.com/rezaridwansyahh/ai-ats/commit/ec54a059b781fa35a8fe45be3faf3fe6d5cd1ca7))
+
 ## [1.8.2](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.1...v1.8.2) (2026-12-13)
 
 ### Bug Fixes
