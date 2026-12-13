@@ -3,6 +3,7 @@ import { UserPlus, Loader2, AlertTriangle } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { PasswordInput } from '@/components/ui/password-input';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -109,8 +110,7 @@ function InviteMemberDialog({ open, onOpenChange, roles, onInvite, submitting, e
           </div>
           <div className="space-y-1.5">
             <label className="text-xs font-medium text-muted-foreground">Temporary password</label>
-            <input
-              type="password"
+            <PasswordInput
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="They can change this after logging in"

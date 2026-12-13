@@ -3,6 +3,7 @@ import { KeyRound, Loader2, User as UserIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { PasswordInput } from '@/components/ui/password-input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -120,9 +121,8 @@ export default function ProfilePage() {
               <Label htmlFor="currentPassword" className="text-xs font-semibold text-foreground/80">
                 Current password
               </Label>
-              <Input
+              <PasswordInput
                 id="currentPassword"
-                type="password"
                 value={currentPassword}
                 onChange={(e) => setCurrentPassword(e.target.value)}
                 className="h-9"
@@ -134,9 +134,8 @@ export default function ProfilePage() {
               <Label htmlFor="newPassword" className="text-xs font-semibold text-foreground/80">
                 New password
               </Label>
-              <Input
+              <PasswordInput
                 id="newPassword"
-                type="password"
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
                 className="h-9"
@@ -148,9 +147,8 @@ export default function ProfilePage() {
               <Label htmlFor="confirmPassword" className="text-xs font-semibold text-foreground/80">
                 Confirm new password
               </Label>
-              <Input
+              <PasswordInput
                 id="confirmPassword"
-                type="password"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 className="h-9"
