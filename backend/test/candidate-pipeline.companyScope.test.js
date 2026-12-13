@@ -181,6 +181,17 @@ test('malformed and unknown IDs are not found', async () => {
   }
 });
 
+test('progress shows one screening stage, with the score for this job', async () => {
+  await db().query(
+    `INSERT INTO candidate_job_score (applicant_id, job_id, overall_score) VALUES ($1, $2, 81), ($1, $3, 12)`,
+    [own.applicant, own.job, own.emptyJob]);
+
+  const { body } = await call(tokens.recruiter, 'GET', `/${own.candidate}/progress`);
+
+  assert.equal(body.stages.length, 1);
+  assert.equal(body.stages[0].process.match.result.score_data.overall_score, 81);
+});
+
 test('a recruiter can still change their own candidates', async () => {
   const update = await call(tokens.recruiter, 'PUT', `/${own.candidate}`, { latest_stage: own.stage });
   const advance = await call(tokens.recruiter, 'POST', `/${own.candidate}/stages`, { job_stage_id: own.stage, decision: 'advance' });

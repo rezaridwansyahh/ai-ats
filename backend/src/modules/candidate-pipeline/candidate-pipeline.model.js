@@ -844,7 +844,7 @@ class CandidatePipeline {
           LEFT JOIN master_applicant ma ON ma.id = cd.applicant_id
           LEFT JOIN candidate_screening csr ON csr.candidate_id = cd.id
           LEFT JOIN screening_qa sq ON sq.screening_id = csr.id 
-          LEFT JOIN candidate_job_score cjs ON cjs.applicant_id = cd.applicant_id
+          LEFT JOIN candidate_job_score cjs ON cjs.applicant_id = cd.applicant_id AND cjs.job_id = cd.job_id
       )
       SELECT 
           row_to_json(candidate_data) as candidate,
