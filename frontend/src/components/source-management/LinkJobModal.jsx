@@ -74,10 +74,13 @@ export default function LinkJobModal({ open, onOpenChange, source, onLinked }) {
   );
 
   const filteredJobs = useMemo(() => {
-    if(!searchQuery) return jobs;
+    // A closed job can't be linked, but one already linked must stay listed
+    // so it can be unlinked.
+    const available = jobs.filter(job => job.status !== 'Expired' || linkedJobIds.has(job.id));
+    if(!searchQuery) return available;
     const q = searchQuery.toLowerCase();
-    return jobs.filter(job => job.job_title?.toLowerCase().includes(q));
-  }, [jobs, searchQuery]);
+    return available.filter(job => job.job_title?.toLowerCase().includes(q));
+  }, [jobs, searchQuery, linkedJobIds]);
 
   const toggleSelected = (jobId) => {
     setSelectedJobIds(prev => {

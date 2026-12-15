@@ -58,8 +58,17 @@ class JobController {
 
   async updateStatus(req, res) {
     try {
-      const job = await jobService.updateStatus(req.params.id, req.body.status);
+      const job = await jobService.updateStatus(req.params.id, req.body.status, req.user);
       res.status(200).json({ message: `Job status updated to ${req.body.status}`, job });
+    } catch (err) {
+      res.status(err.status || 500).json({ message: err.message });
+    }
+  }
+
+  async close(req, res) {
+    try {
+      const job = await jobService.close(req.params.id, req.user);
+      res.status(200).json({ message: 'Job closed', job });
     } catch (err) {
       res.status(err.status || 500).json({ message: err.message });
     }

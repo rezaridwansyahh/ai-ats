@@ -107,7 +107,7 @@ export function CreateInterviewPackDialog({ open, onOpenChange, onCreated }) {
     if (!open) return;
     setJobsLoading(true);
     getJobs()
-      .then((r) => setJobs(r.data?.jobs || r.data || []))
+      .then((r) => setJobs((r.data?.jobs || r.data || []).filter((j) => j.status !== 'Expired')))
       .catch(() => setJobs([]))
       .finally(() => setJobsLoading(false));
   }, [open]);

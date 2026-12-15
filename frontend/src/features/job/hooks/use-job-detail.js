@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { getJobById } from '../api/job.api';
+import { getJobById, closeJob } from '../api/job.api';
 import { getByJobId as getJobChannels } from '@/api/job-sourcing.api';
 import { extractAccountCandidates } from '@/features/job-account/api/account.api';
 import { extractLinkedinApplicants } from '@/api/linkedin.api';
@@ -61,6 +61,7 @@ export function useJobDetail(id) {
   const [error, setError] = useState(null);
   const [syncing, setSyncing] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [closing, setClosing] = useState(false);
 
   const fetchJob = useCallback(async () => {
     const res = await getJobById(id);
@@ -114,6 +115,24 @@ export function useJobDetail(id) {
       toast.error('Export failed', { description: (await blobErrorMessage(err)) || 'Try again.' });
     } finally {
       setExporting(false);
+    }
+  };
+
+  // Permanent: the backend refuses to reopen a closed job. Resolves to whether
+  // it closed, so the dialog stays open on failure.
+  const handleCloseJob = async () => {
+    if (closing) return false;
+    setClosing(true);
+    try {
+      const res = await closeJob(id);
+      setJob((prev) => ({ ...prev, status: res.data.job.status }));
+      toast.success('Job closed');
+      return true;
+    } catch (err) {
+      toast.error('Could not close job', { description: err.response?.data?.message || err.message || 'Try again.' });
+      return false;
+    } finally {
+      setClosing(false);
     }
   };
 
@@ -240,6 +259,7 @@ export function useJobDetail(id) {
     syncing, anySyncing, syncableChannels,
     handleResync,
     exporting, exportCandidates,
+    closing, handleCloseJob,
     hasActiveCandidateSearch, candidateTotalPages,
   };
 }

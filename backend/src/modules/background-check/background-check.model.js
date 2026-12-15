@@ -146,7 +146,7 @@ class BackgroundCheckModel {
 
       FROM core_job cj
       JOIN bg_candidates bc ON bc.job_id = cj.id
-      WHERE cj.company_id = $1
+      WHERE cj.company_id = $1 AND cj.status <> 'Expired'
       GROUP BY cj.id, cj.job_title, cj.status
       ORDER BY cj.status = 'Active' DESC, cj.id ASC
     `, [company_id]);

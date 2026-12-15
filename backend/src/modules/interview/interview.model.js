@@ -329,7 +329,7 @@ class InterviewModel {
        FROM candidate_interview ci
        JOIN master_candidate mc ON mc.id = ci.candidate_id
        JOIN core_job cj ON cj.id = ci.job_id
-       WHERE ci.status = 'result' AND cj.company_id = $1
+       WHERE ci.status = 'result' AND cj.company_id = $1 AND cj.status <> 'Expired'
        ORDER BY ci.scheduled_at ASC NULLS LAST`,
       [company_id]
     );
@@ -366,7 +366,7 @@ class InterviewModel {
        LEFT JOIN job_stage js ON js.id = mc.latest_stage
        LEFT JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
        LEFT JOIN interview_position_prep ipp ON ipp.job_id = cj.id
-       WHERE cj.company_id = $1 AND rsc.name = 'Interview'
+       WHERE cj.company_id = $1 AND cj.status <> 'Expired' AND rsc.name = 'Interview'
        GROUP BY cj.id, cj.job_title, cj.status, ipp.pack_token, ipp.rubric_items, ipp.questions
        ORDER BY cj.status = 'Active' DESC, cj.id ASC`,
       [company_id]

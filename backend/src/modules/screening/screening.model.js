@@ -444,6 +444,7 @@ class ScreeningModel {
       JOIN core_job cj          ON cj.id = s.job_id
       LEFT JOIN master_applicant a ON a.id = s.applicant_id
       WHERE cj.company_id = $1
+        AND cj.status <> 'Expired'
         AND cj.rubric IS NOT NULL
         AND s.rubric_snapshot IS DISTINCT FROM cj.rubric
       ORDER BY s.scored_at DESC
@@ -1069,6 +1070,7 @@ class ScreeningModel {
       JOIN master_candidate mc    ON mc.id = cs.candidate_id
       JOIN core_job cj            ON cj.id = cs.job_id
       WHERE cs.company_id = $1
+        AND cj.status <> 'Expired'
         AND sq.status IN ('sent', 'responded')
       ORDER BY COALESCE(sq.responded_at, sq.sent_at) DESC
       `,

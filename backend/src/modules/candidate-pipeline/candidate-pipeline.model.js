@@ -177,6 +177,7 @@ class CandidatePipeline {
       LEFT JOIN job_stage js ON js.id = c.latest_stage
       LEFT JOIN recruitment_stage_category rsc ON rsc.id = js.stage_type_id
       WHERE rsc.name = $1 AND ($3::boolean OR j.company_id = $2)
+        AND j.status <> 'Expired'
       GROUP BY j.id, j.job_title
       ORDER BY j.id ASC
     `, [category, company_id, allCompanies]);

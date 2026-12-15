@@ -101,6 +101,18 @@ class JobModel {
     return result.rows[0];
   }
 
+  // Only a live job can be closed; returns undefined if it no longer is, so
+  // two simultaneous requests can't both succeed.
+  async close(id) {
+    const result = await getDb().query(`
+      UPDATE core_job
+      SET status = 'Expired', updated_at = NOW()
+      WHERE id = $1 AND status IN ('Active', 'Running')
+      RETURNING *
+    `, [id]);
+    return result.rows[0];
+  }
+
   async delete(id) {
     const result = await getDb().query(`
       DELETE FROM core_job WHERE id = $1 RETURNING *

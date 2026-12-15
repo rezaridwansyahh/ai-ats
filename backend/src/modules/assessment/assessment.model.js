@@ -36,7 +36,7 @@ class AssessmentModel {
            s.created_at DESC
          LIMIT 1
        ) latest_active ON TRUE
-       WHERE cj.company_id = $1 AND rsc.name = 'Assessment'
+       WHERE cj.company_id = $1 AND cj.status <> 'Expired' AND rsc.name = 'Assessment'
        GROUP BY cj.id, cj.job_title, cj.status
        ORDER BY cj.status = 'Active' DESC, cj.id ASC`,
       [company_id]
