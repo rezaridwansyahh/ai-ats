@@ -50,6 +50,7 @@ import { run as seedBatteryBQuestions } from './assessment-questions/02-battery-
 import { run as seedBatteryCQuestions } from './assessment-questions/03-battery-c.js';
 import { run as seedBatteryDQuestions } from './assessment-questions/04-battery-d.js';
 import employeesData, { COMPANY_ID } from '../data/employees.js';
+import attendanceData from '../data/attendance.js';
 
 const seed = async () => {
   await getDb().query('BEGIN');
@@ -748,6 +749,19 @@ const seed = async () => {
         ]
       );
     }    
+
+    // 0d. Attendance Intelligence — October 2026 sample days. The generated rows carry a NIK,
+    const employeeIdByNik = new Map(employeesData.map((e) => [e.nik, e.id]));
+    for (const a of attendanceData) {
+      const employeeId = employeeIdByNik.get(a.nik);
+      if (!employeeId) throw new Error(`Seed: attendance row has unknown NIK ${a.nik}`);
+      await getDb().query(
+        `INSERT INTO attendance_day (employee_id, tgl, status, jam_masuk, jam_pulang, ket, source)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+        [employeeId, a.tgl, a.status, a.jam_masuk, a.jam_pulang, a.ket, a.source]
+      );
+    }
+
 
     console.log(`Seeded budgets for ${companyBudgetsData.length + unseededCompanies.length} companies`);
 

@@ -1,6 +1,8 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS attendance_day CASCADE;
+DROP TABLE IF EXISTS attendance_import CASCADE;
 DROP TABLE IF EXISTS employee_change CASCADE;
 DROP TABLE IF EXISTS reminder_review CASCADE;
 DROP TABLE IF EXISTS employee_ai_summary CASCADE;
@@ -1570,3 +1572,29 @@ CREATE TABLE employee_change (
   new_value JSONB NOT NULL,
   changed_at TIMESTAMP NOT NULL DEFAULT NOW()
 );
+
+CREATE TABLE attendance_import (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  file_name VARCHAR(255) NOT NULL,
+  mapping JSONB,
+  undo JSONB NOT NULL DEFAULT '[]',
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  undone_at TIMESTAMP
+);
+
+CREATE TABLE attendance_day (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
+  tgl DATE NOT NULL,
+  status VARCHAR(20) NOT NULL CHECK (status IN ('Hadir', 'Dinas Luar', 'WFH', 'Cuti', 'Sakit', 'Izin', 'Alpa')),
+  jam_masuk TIME,
+  jam_pulang TIME,
+  ket VARCHAR(255),
+  source VARCHAR(20) NOT NULL DEFAULT 'mesin' CHECK (source IN ('mesin', 'pwa', 'pengajuan', 'hr')),
+  import_id INTEGER REFERENCES attendance_import(id) ON DELETE SET NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
+  UNIQUE (employee_id, tgl)
+);
+CREATE INDEX idx_attendance_day_tgl ON attendance_day (tgl);
