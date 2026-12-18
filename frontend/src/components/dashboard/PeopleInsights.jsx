@@ -38,7 +38,7 @@ const SAMPLE_QUESTIONS = [
   'Berapa % perempuan di level Supervisor ke atas?',
 ];
 
-export function TanyaDataCard() {
+export function TanyaDataCard({ questions = SAMPLE_QUESTIONS }) {
   const [q, setQ] = useState('');
   const ask = () => toast('Coming soon');
 
@@ -59,7 +59,7 @@ export function TanyaDataCard() {
         <Button onClick={ask}>Tanya</Button>
       </div>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {SAMPLE_QUESTIONS.map((s) => (
+        {questions.map((s) => (
           <button
             key={s}
             type="button"

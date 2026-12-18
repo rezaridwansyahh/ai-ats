@@ -37,11 +37,16 @@ const BREADCRUMB_MAP = {
   '/people/pengingat': ['People Hub', 'Pengingat'],
   '/people/impor': ['People Hub', 'Impor Excel'],
   '/people/scan': ['People Hub', 'Scan Dokumen'],
+  '/attendance/beranda':    ['Attendance', 'Beranda'],
+  '/attendance/dashboard':  ['Attendance', 'Dashboard'],
+  '/attendance/rekap':      ['Attendance', 'Rekap karyawan'],
+  '/attendance/pengaturan': ['Attendance', 'Pengaturan'],
 } 
 
 function resolveBreadcrumbs(pathname) {
   if (BREADCRUMB_MAP[pathname]) return BREADCRUMB_MAP[pathname]
   if (/^\/people\/karyawan\/[^/]+$/.test(pathname)) return ['People Hub', 'Karyawan', 'Profil 360']
+  if (/^\/attendance\/rekap\/[^/]+$/.test(pathname)) return ['Attendance', 'Rekap karyawan', 'Detail']
   const pathApp = appCodeForPath(pathname)
   if (pathApp && pathApp !== SMART_RECRUITMENT) return [getAppMeta(pathApp).shortName, 'Overview']
   if (/^\/candidate-pipeline\/\d+$/.test(pathname)) return ['Workspace', 'Candidate Pipeline', 'Detail']

@@ -37,7 +37,7 @@ export default [
     description: 'Attendance, leave and workload insights.',
     icon: 'CalendarClock',
     base_path: '/attendance',
-    status: 'coming_soon',
+    status: 'active',
     sort_order: 3,
   },
 ];

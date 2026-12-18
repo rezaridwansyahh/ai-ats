@@ -15,7 +15,11 @@ const UNPLANNED = 'Tidak terencana';
 const toDate = (s) => new Date(`${s}T00:00:00Z`);
 const addDays = (s, n) => new Date(toDate(s).getTime() + n * 86400000).toISOString().slice(0, 10);
 const weekday = (s) => (toDate(s).getUTCDay() + 6) % 7; // 0 = Monday
-const minutes = (t) => (t ? Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5)) : null);
+const minutes = (t) => {
+  if (t == null || t === '') return null;
+  if (typeof t === 'number') return t;
+  return Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+};
 const sum = (list, fn) => list.reduce((a, x) => a + fn(x), 0);
 const round1 = (n) => Math.round(n * 10) / 10;
 const pct = (a, b) => (b > 0 ? round1((100 * a) / b) : 0);

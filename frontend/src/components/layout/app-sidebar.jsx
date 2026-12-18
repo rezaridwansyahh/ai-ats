@@ -64,6 +64,10 @@ const iconMap = {
   'Document Scan':       ScanLine,
   'People Settings':     Settings,
   'AI Credits':          Sparkles,
+
+  'Attendance Recap':     Users,
+  'Attendance Dashboard': BarChart3,
+  'Attendance Settings':  Settings,
 };
 
 const sectionIconMap = {
@@ -91,6 +95,10 @@ const DISPLAY_NAME_MAP = {
   'Document Scan':       'Scan Dokumen',
   'People Settings':     'Pengaturan',
   'AI Credits':          'Kredit AI',
+
+  'Attendance Recap':     'Rekap karyawan',
+  'Attendance Dashboard': 'Dashboard',
+  'Attendance Settings':  'Pengaturan',
 };
 
 const routeMap = {
@@ -115,7 +123,6 @@ const routeMap = {
   'Background Check': '/selection/background-check',
   'Offer & Contract': '/selection/offer-contract',
   'Onboarding':        '/selection/onboarding',
-  'Attendance Overview': '/attendance',
 
   'People Overview':     '/people/beranda',
   'Employees':           '/people/karyawan',
@@ -125,11 +132,20 @@ const routeMap = {
   'Document Scan':       '/people/scan',
   'People Settings':     '/people/pengaturan',
   'AI Credits':          '/people/kredit',
+
+  'Attendance Overview':  '/attendance/beranda',
+  'Attendance Recap':     '/attendance/rekap',
+  'Attendance Dashboard': '/attendance/dashboard',
+  'Attendance Settings':  '/attendance/pengaturan',
 };
 
 const PEOPLE_HUB_MENU_ORDER = [
   'People Overview', 'Employees', 'Workforce Dashboard', 'Reminders',
   'Excel Import', 'Document Scan', 'People Settings', 'AI Credits',
+];
+
+const ATTENDANCE_MENU_ORDER = [
+  'Attendance Overview', 'Attendance Recap', 'Attendance Dashboard', 'Attendance Settings',
 ];
 
 // Maps a raw "module" name (as it appears in permissions data) to the
@@ -224,6 +240,12 @@ const useSidebarStructure = (permissions) => {
     if (hub) {
       const rank = (m) => (PEOPLE_HUB_MENU_ORDER.indexOf(m) === -1 ? 999 : PEOPLE_HUB_MENU_ORDER.indexOf(m));
       hub.menus.sort((x, y) => rank(x) - rank(y));
+    }
+
+    const att = bySection['Attendance'];
+    if (att) {
+      const rank = (m) => (ATTENDANCE_MENU_ORDER.indexOf(m) === -1 ? 999 : ATTENDANCE_MENU_ORDER.indexOf(m));
+      att.menus.sort((x, y) => rank(x) - rank(y));
     }
     return Object.values(bySection).sort((a, b) => {
       // Sort menus within "Selection" section
