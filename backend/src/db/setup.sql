@@ -1,6 +1,7 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS attendance_scan CASCADE;
 DROP TABLE IF EXISTS attendance_day CASCADE;
 DROP TABLE IF EXISTS attendance_import CASCADE;
 DROP TABLE IF EXISTS employee_change CASCADE;
@@ -1598,3 +1599,14 @@ CREATE TABLE attendance_day (
   UNIQUE (employee_id, tgl)
 );
 CREATE INDEX idx_attendance_day_tgl ON attendance_day (tgl);
+
+CREATE TABLE attendance_scan (
+  id SERIAL PRIMARY KEY,
+  employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
+  time TIMESTAMPTZ NOT NULL,
+  type VARCHAR(3) NOT NULL CHECK (type IN ('in', 'out')),
+  geo_status VARCHAR(20) NOT NULL DEFAULT 'unavailable' CHECK (geo_status IN ('ok', 'denied', 'unavailable', 'lookup_failed')),
+  geo_label VARCHAR(255),
+  geo_accuracy INTEGER
+);
+CREATE INDEX idx_attendance_scan_employee_time ON attendance_scan (employee_id, time);

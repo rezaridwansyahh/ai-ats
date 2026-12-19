@@ -78,6 +78,7 @@ import AttendanceDashboardPage from "./pages/AttendanceDashboard"
 import AttendanceRekapPage from "./pages/AttendanceRekap"
 import AttendanceRekapDetailPage from "./pages/AttendanceRekapDetail"
 import AttendanceSettingPage from "./pages/AttendanceSetting"
+import AttendanceEventPage from "./pages/AttendanceEvent"
 
 function App() {
   return (
@@ -175,6 +176,7 @@ function App() {
         <Route path="/attendance/rekap" element={<AttendanceRekapPage />} />
         <Route path="/attendance/rekap/:nik" element={<AttendanceRekapDetailPage />} />
         <Route path="/attendance/pengaturan" element={<AttendanceSettingPage />} />
+        <Route path="/attendance/absen" element={<AttendanceEventPage />} />
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}
