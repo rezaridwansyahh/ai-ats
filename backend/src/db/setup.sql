@@ -1,6 +1,7 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS pin_mapping CASCADE;
 DROP TABLE IF EXISTS attendance_scan CASCADE;
 DROP TABLE IF EXISTS attendance_day CASCADE;
 DROP TABLE IF EXISTS attendance_import CASCADE;
@@ -1610,3 +1611,11 @@ CREATE TABLE attendance_scan (
   geo_accuracy INTEGER
 );
 CREATE INDEX idx_attendance_scan_employee_time ON attendance_scan (employee_id, time);
+
+CREATE TABLE pin_mapping (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  pin VARCHAR(30) NOT NULL,
+  employee_id INTEGER NOT NULL REFERENCES master_employee(id) ON DELETE CASCADE,
+  UNIQUE (company_id, pin)
+);

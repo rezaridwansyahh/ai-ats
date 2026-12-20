@@ -41,6 +41,7 @@ const BREADCRUMB_MAP = {
   '/attendance/dashboard':  ['Attendance', 'Dashboard'],
   '/attendance/rekap':      ['Attendance', 'Rekap karyawan'],
   '/attendance/pengaturan': ['Attendance', 'Pengaturan'],
+  '/attendance/impor': ['Attendance', 'Impor mesin absensi'],
 } 
 
 function resolveBreadcrumbs(pathname) {

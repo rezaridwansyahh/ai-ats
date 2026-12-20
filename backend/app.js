@@ -71,6 +71,7 @@ import attendance from './src/modules/attendance/attendance.route.js';
 import attendanceRekap from './src/modules/attendance-rekap/attendance-rekap.route.js';
 import attendanceSetting from './src/modules/attendance-setting/attendance-setting.route.js';
 import attendanceEvent from './src/modules/attendance-event/attendance-event.route.js';
+import attendanceImport from './src/modules/attendance-import/attendance-import.route.js';
 
 
 const app = express();
@@ -173,6 +174,7 @@ api.use('/attendance-intelligence/attendance', attendance);
 api.use('/attendance-intelligence/attendance-rekap', attendanceRekap);
 api.use('/attendance-intelligence/attendance-setting', attendanceSetting);
 api.use('/attendance-intelligence/attendance-event', attendanceEvent);
+api.use('/attendance-intelligence/attendance-import', attendanceImport);
 
 app.use(["/api", "/portal/api"], api);
 
