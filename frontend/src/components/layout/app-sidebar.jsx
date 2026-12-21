@@ -17,7 +17,7 @@ import {
   FileText, Search, Stethoscope, FileSignature, UserCheck,
   BarChart3, Brain, ShieldCheck, Megaphone, Users, Bell,
   ChevronDown, Sparkles, Mail, GitBranch, Activity, Workflow,
-  BookOpen, CalendarClock, Upload, ScanLine,
+  BookOpen, CalendarClock, Upload, ScanLine, MapPin
 } from 'lucide-react';
 import { hasPermission } from '@/utils/permissions';
 import { useCompany } from '@/features/company/context/CompanyProvider';
@@ -64,6 +64,13 @@ const iconMap = {
   'Document Scan':       ScanLine,
   'People Settings':     Settings,
   'AI Credits':          Sparkles,
+
+  'Attendance Recap':     Users,
+  'Attendance Dashboard': BarChart3,
+  'Attendance Settings':  Settings,
+  'Attendance Leave':  CalendarClock,
+  'Attendance Import': Upload,
+  'Attendance Clock':  MapPin,
 };
 
 const sectionIconMap = {
@@ -81,7 +88,6 @@ const DISPLAY_NAME_MAP = {
   'Source Candidate':   'Search & Outreach',
   'Search & Outreach':  'Search & Outreach',
   'Psych Assessment':   'Psychological Ass.',
-  'Attendance Overview': 'Overview',
 
   'People Overview':     'Beranda',
   'Employees':           'Karyawan',
@@ -91,6 +97,11 @@ const DISPLAY_NAME_MAP = {
   'Document Scan':       'Scan Dokumen',
   'People Settings':     'Pengaturan',
   'AI Credits':          'Kredit AI',
+
+  'Attendance Overview': 'Beranda',
+  'Attendance Leave':    'Cuti & saldo',
+  'Attendance Import':   'Impor mesin absensi',
+  'Attendance Clock':    'Absen klik (PWA)',
 };
 
 const routeMap = {
@@ -115,7 +126,6 @@ const routeMap = {
   'Background Check': '/selection/background-check',
   'Offer & Contract': '/selection/offer-contract',
   'Onboarding':        '/selection/onboarding',
-  'Attendance Overview': '/attendance',
 
   'People Overview':     '/people/beranda',
   'Employees':           '/people/karyawan',
@@ -125,11 +135,38 @@ const routeMap = {
   'Document Scan':       '/people/scan',
   'People Settings':     '/people/pengaturan',
   'AI Credits':          '/people/kredit',
+
+  'Attendance Overview':  '/attendance/beranda',
+  'Attendance Recap':     '/attendance/rekap',
+  'Attendance Dashboard': '/attendance/dashboard',
+  'Attendance Settings':  '/attendance/pengaturan',
+  'Attendance Leave':  '/attendance/cuti',
+  'Attendance Import': '/attendance/impor',
+  'Attendance Clock':  '/attendance/absen',
+
 };
 
 const PEOPLE_HUB_MENU_ORDER = [
   'People Overview', 'Employees', 'Workforce Dashboard', 'Reminders',
   'Excel Import', 'Document Scan', 'People Settings', 'AI Credits',
+];
+
+const ATTENDANCE_MENU_KEYS = {
+  'Beranda':              'Attendance Overview',
+  'Dashboard':            'Attendance Dashboard',
+  'Rekap karyawan':       'Attendance Recap',
+  'Cuti & saldo':         'Attendance Leave',
+  'Impor mesin absensi':  'Attendance Import',
+  'Absen klik (PWA)':     'Attendance Clock',
+  'Pengaturan':           'Attendance Settings',
+  'Leave & Balance':     'Attendance Leave',
+  'Impor mesin absensi': 'Attendance Import',
+  'Absen klik (PWA)':    'Attendance Clock',
+};
+
+const ATTENDANCE_MENU_ORDER = [
+  'Attendance Overview', 'Attendance Dashboard', 'Attendance Recap', 'Attendance Leave',
+  'Attendance Import', 'Attendance Clock', 'Attendance Settings',
 ];
 
 // Maps a raw "module" name (as it appears in permissions data) to the
@@ -212,7 +249,8 @@ const useSidebarStructure = (permissions) => {
       if (moduleName === 'Main') return;
       const sectionLabel = SECTION_LABEL_MAP[moduleName] ?? moduleName;
       if (!bySection[sectionLabel]) bySection[sectionLabel] = { sectionLabel, menus: [] };
-      menus.forEach((menuName) => {
+      menus.forEach((rawName) => {
+        const menuName = sectionLabel === 'Attendance' ? (ATTENDANCE_MENU_KEYS[rawName] ?? rawName) : rawName;
         if (HIDDEN_ITEMS.has(menuName)) return;
         if (!bySection[sectionLabel].menus.includes(menuName)) {
           bySection[sectionLabel].menus.push(menuName);
@@ -224,6 +262,12 @@ const useSidebarStructure = (permissions) => {
     if (hub) {
       const rank = (m) => (PEOPLE_HUB_MENU_ORDER.indexOf(m) === -1 ? 999 : PEOPLE_HUB_MENU_ORDER.indexOf(m));
       hub.menus.sort((x, y) => rank(x) - rank(y));
+    }
+
+    const att = bySection['Attendance'];
+    if (att) {
+      const rank = (m) => (ATTENDANCE_MENU_ORDER.indexOf(m) === -1 ? 999 : ATTENDANCE_MENU_ORDER.indexOf(m));
+      att.menus.sort((x, y) => rank(x) - rank(y));
     }
     return Object.values(bySection).sort((a, b) => {
       // Sort menus within "Selection" section

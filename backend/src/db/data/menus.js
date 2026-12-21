@@ -52,7 +52,7 @@ export default [
   { id: 38, name: 'Attendance Dashboard' },       // ai_lab: Dashboard
   { id: 39, name: 'Attendance Recap' },           // ai_lab: Rekap karyawan
   { id: 40, name: 'Leave & Balance' },            // ai_lab: Cuti & saldo
-  { id: 41, name: 'Attendance Machine Import' },  // ai_lab: Impor mesin absensi
-  { id: 42, name: 'Click Attendance' },           // ai_lab: Absen klik (PWA)
+  { id: 41, name: 'Impor mesin absensi' },  // ai_lab: Impor mesin absensi
+  { id: 42, name: 'Absen klik (PWA)' },           // ai_lab: Absen klik (PWA)
   { id: 43, name: 'Attendance Settings' },        // ai_lab: Pengaturan
 ];

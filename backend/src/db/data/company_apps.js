@@ -9,10 +9,12 @@ export function companyAppsFor(companies) {
     app_id: APP_IDS.SMART_RECRUITMENT,
   }));
 
-  // Dev data: company 1 also has People Hub, so its tile is unlocked after a reseed.
-  // Real grants come from the superadmin panel.
+  // Dev data: company 1 also has People Hub and Attendance Intelligence, so
+  // their tiles are unlocked after a reseed. Real grants come from the
+  // superadmin panel.
   if (companies.some((c) => c.id === 1)) {
     rows.push({ id: rows.length + 1, company_id: 1, app_id: APP_IDS.PEOPLE_HUB });
+    rows.push({ id: rows.length + 1, company_id: 1, app_id: APP_IDS.ATTENDANCE_INTELLIGENCE });
   }
   return rows;
 }

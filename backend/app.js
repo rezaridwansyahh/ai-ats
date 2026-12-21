@@ -67,6 +67,14 @@ import employee from './src/modules/employee/employee.route.js';
 import peopleSetting from './src/modules/people-setting/people-setting.route.js';
 import reminder from './src/modules/reminder/reminder.route.js';
 import employeeImport from './src/modules/employee-import/employee-import.route.js';
+import attendance from './src/modules/attendance/attendance.route.js';
+import attendanceRekap from './src/modules/attendance-rekap/attendance-rekap.route.js';
+import attendanceSetting from './src/modules/attendance-setting/attendance-setting.route.js';
+import attendanceEvent from './src/modules/attendance-event/attendance-event.route.js';
+import attendanceImport from './src/modules/attendance-import/attendance-import.route.js';
+import leave from './src/modules/leave/leave.route.js';
+import portalLeave from './src/modules/portal-leave/portal-leave.route.js';
+
 
 const app = express();
 const api = Router();
@@ -164,6 +172,13 @@ api.use('/people-hub/employee', employee);
 api.use('/people-hub/setting', peopleSetting);
 api.use('/people-hub/reminder', reminder);
 api.use('/people-hub/employee-import', employeeImport);
+api.use('/attendance-intelligence/attendance', attendance);
+api.use('/attendance-intelligence/attendance-rekap', attendanceRekap);
+api.use('/attendance-intelligence/attendance-setting', attendanceSetting);
+api.use('/attendance-intelligence/attendance-event', attendanceEvent);
+api.use('/attendance-intelligence/attendance-import', attendanceImport);
+api.use('/attendance-intelligence/leave', leave);
+api.use('/portal-leave', portalLeave);
 
 app.use(["/api", "/portal/api"], api);
 
