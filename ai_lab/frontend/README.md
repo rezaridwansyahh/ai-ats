@@ -1,16 +1,13 @@
-# React + Vite
+# AI Lab — Frontend (standalone prototype)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Standalone React + Vite app where People Hub and Attendance Intelligence screens were first built (karyawan, impor, scan dokumen, demografi, attendance, cuti, rekap). **It is not deployed**: `deploy.sh` does not build it. The production screens live in the portal frontend (`../../frontend`, routes `/people/*` and `/attendance/*`).
 
-Currently, two official plugins are available:
+```bash
+npm install
+npm run dev        # http://localhost:5174 (strict port)
+npm run dev:hub    # --mode dev → reads .env.dev (VITE_BASE, VITE_API_URL, VITE_LOGIN_URL)
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+It talks to the standalone AI Lab backend (`../backend`, `node app.js`), which uses its own database (`AI_LAB_DATABASE_URL`, schema in `../backend/src/db/setup.sql`). The production versions of these modules were ported to `backend/src/modules` (routes `/people-hub/*`, `/attendance-intelligence/*`, `/portal-leave`) and use the main database. The portal backend still mounts AI Lab's legacy `/employee` and `/employee-import` routers via `backend/src/shared/ai-lab.js`; the portal frontend no longer calls them.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+When the app runs inside an iframe it drops its own layout (`EmbedLayout`).

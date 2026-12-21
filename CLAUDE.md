@@ -4,7 +4,15 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-Fullstack ATS (Applicant Tracking System) with separate `backend/` and `frontend/` directories. The app manages job postings across platforms (Seek, LinkedIn) with user/role management and granular RBAC permissions.
+Myralix — multi-app HR platform (Smart Recruitment/ATS, People Hub, Attendance Intelligence) with granular RBAC permissions. Three deployable parts:
+
+| Part | Folder | Local | Production |
+|------|--------|-------|------------|
+| Portal backend | `backend/` (`app.js` + `worker.js`) | `:3000` | pm2 `ats-backend` / `ats-worker`, `/portal/api` |
+| Portal frontend | `frontend/` | `:5173/portal/` | `/var/www/html/portal` → `/portal` |
+| Landing page | `landing/frontend/` + `landing/backend/` | Vite / `:3001` | `/var/www/html/landing` → `/`, API `/api` |
+
+People Hub and Attendance Intelligence live in `backend/src/modules` like Smart Recruitment. `ai_lab/` is their original standalone prototype (own database); the portal backend still imports two legacy routers from it via `src/shared/ai-lab.js`. Production layout and `deploy.sh` are described in `DEPLOYMENT.md`.
 
 ## Commands
 
@@ -18,6 +26,14 @@ Team members push directly to `master` (no branch protection), and every push to
 ```bash
 cd backend && NODE_ENV=development node app.js      # Start dev server (port from .env, default 3000)
 cd backend && node src/db/run-script.js             # Reset/seed database (setup.sql → seed.js → sync-seq.sql)
+cd backend && NODE_ENV=development node worker.js   # BullMQ workers (RPA, CV parsing, rescoring); needs Redis
+docker compose up -d                                # Redis :6379 + Weaviate :8080
+```
+
+### Landing
+```bash
+cd landing/backend && npm run dev    # Express on :3001 (env: landing/backend/.env.dev; reCAPTCHA keys come from backend/.env.dev)
+cd landing/frontend && npm run dev   # Vite; routes / (en), /id, /login, /admin
 ```
 
 ### Frontend
@@ -39,96 +55,79 @@ Tests use Node's built-in `node:test` with `--experimental-test-module-mocks` (N
 
 ### Backend (Express 5 + PostgreSQL)
 - **ES modules** throughout (`"type": "module"`)
-- **Entry**: `app.js` → must import `src/config/env.js` first, then middleware setup, route mounting, and `app.listen()` at the bottom
-- **Pattern**: Routes → Controllers → Services → Models → PostgreSQL (raw SQL via `pg` Pool)
-- **Auth**: JWT tokens (1hr expiry, signed with `JWT_SECRET`), bcrypt password hashing (12 rounds)
-- **Encryption**: AES-256-CBC for sensitive data (job account passwords, cookies) via `src/shared/utils/encryption.js`
-- **Middleware**: `auth.middleware.js` (JWT verify → attaches `req.user`), `role.middleware.js` (permission check with module/menu/functionality params)
-- **Logging**: Winston → `~/logs/error.log` and `~/logs/combined.log`
-- **Browser automation**: Puppeteer singleton in `src/shared/services/puppeteer/` for RPA workflows
+- **Entry**: `app.js` → must import `src/config/env.js` first (loads `backend/.env.dev`), then middleware setup, route mounting, and `app.listen()` at the bottom. `worker.js` is the second entry point: it starts the BullMQ workers.
+- **Pattern**: Routes → Controllers → Services → Models → PostgreSQL (raw SQL via `pg` Pool, `src/config/postgres.js`)
+- **Auth**: JWT tokens (1h expiry, signed with `JWT_SECRET`, also set as the `ats_token` cookie), bcrypt password hashing (12 rounds). Public portals (offer, contract, BG consent, QA, assessment, onboarding, leave) use their own short-lived link tokens.
+- **Encryption**: AES-256-CBC for sensitive data (job account passwords, cookies) via `src/shared/utils/encrypt.js`
+- **Middleware** (`src/shared/middleware/`): `auth.middleware.js` (JWT verify → `req.user`), `role.middleware.js` (permission check with module/menu/functionality params), `require-app.middleware.js` (blocks a route group when the company is not granted the app), `role-superadmin.middleware.js`, `recaptcha.middleware.js`, `upload.middleware.js` (Multer; CV/JD uploads PDF/DOCX/TXT/ZIP, documents PDF/JPG/PNG)
+- **Queues**: BullMQ on Redis (`src/queue/connection.js`). Seek and LinkedIn RPA jobs (`src/modules/platform/<platform>/queue/`), CV parsing (`src/bullmq/cv/`) and match rescoring (`src/bullmq/match-rescore/`) are enqueued by the API and processed by `worker.js`. `SEEK_SCHEDULER_ENABLED=false` turns off the automatic Seek sweep.
+- **Logging**: Winston (`src/shared/utils/logger.js`) → `~/logs/error.log` and `~/logs/combined.log`
+- **Browser automation**: Puppeteer (+ stealth plugin) launched from `src/modules/platform/shared/browser.js` / `src/shared/services/rpa/browser.js`; profiles in `backend/browser-profiles/`
 
 **Module structure** — each feature under `src/modules/<name>/`:
 ```
 <name>.route.js → <name>.controller.js → <name>.service.js → <name>.model.js
 ```
 
-**Active code lives in `src/`**. Root-level `routes/`, `controllers/`, `middlewares/`, `model/` directories are legacy (unused).
+**AI & File Processing** — `src/shared/services/ai.service.js` (OpenAI `gpt-4o-mini`) covers job description generation (SSE streaming), CV facet extraction, applicant scoring, interview/follow-up questions, BG claims, and People Hub features (employee summary, document extraction, column mapping, reminder drafts). Every call checks the company AI budget and logs usage (`company-usage` module). Text extraction via `src/shared/utils/file-parser.js` (pdf-parse, mammoth). Semantic search via Weaviate (`src/shared/services/weavite.service.js`).
 
-**AI & File Processing** — `src/shared/services/ai.service.js` uses OpenAI (GPT-4o-mini) with SSE streaming for job description generation. File uploads handled by Multer middleware (`src/shared/middleware/upload.middleware.js`, 10MB limit, PDF/DOCX/TXT). Text extraction via `src/shared/utils/file-parser.js` (pdf-parse, mammoth).
+Every router is mounted twice — under `/api/` and `/portal/api/` (production Apache proxies `/portal/api` → `:3000/api`). The frontend always calls `/portal/api`.
 
-Routes are mounted twice — directly under `/api/` and under `/portal/api/` — for different client origins.
+API route prefixes (all under `/api`), grouped by app:
 
-API route prefixes:
-| Prefix | Module |
-|--------|--------|
-| `/api/auth` | auth |
-| `/api/user` | user |
-| `/api/role` | role |
-| `/api/permission` | permission |
-| `/api/module` | module |
-| `/api/menu` | menu |
-| `/api/job-account` | job-account |
-| `/api/job-posting` | job-post |
-| `/api/job-sourcing` | job-source |
-| `/api/job` | job (core jobs with AI generation) |
-| `/api/applicant` | applicant |
-| `/api/candidate-pipeline` | candidate-pipeline |
-| `/api/sourcing` | sourcing |
-| `/api/recruiter` | recruiter |
-| `/api/pipeline` | pipeline |
-| `/api/stage-category` | stage-category |
-| `/api/template-stage` | template-stage |
-| `/api/automation-setting` | automation-setting |
-| `/api/screening` | screening |
-| `/api/participant` | assessment/participant |
-| `/api/question` | assessment/question |
-| `/api/session` | assessment/session |
-| `/api/assessment-battery-result` | assessment/assessment-battery-result |
-| `/api/seek` | platform/seek |
-| `/api/linkedin` | platform/linkedin |
-| `/api/cookies` | cookie |
-| `/api/app` | app (multi-app access for the signed-in user) |
-| `/api/changelog` | changelog (Super Admin: deployed version, releases from `CHANGELOG.md`, git commit history) |
+| App | Prefixes |
+|-----|----------|
+| Shared (no app guard) | `/auth`, `/user`, `/role`, `/permission`, `/module`, `/menu`, `/company`, `/app` (the signed-in user's apps), `/changelog` (Super Admin), `/company-usage` (AI budget/usage), `/setting` |
+| Smart Recruitment (`requireApp('smart-recruitment')`) | `/job`, `/job-posting`, `/job-sourcing`, `/account` (platform accounts), `/cookies`, `/linkedin`, `/applicant`, `/candidate-pipeline`, `/sourcing`, `/pipeline`, `/stage-category`, `/template-stage`, `/automation-setting`, `/screening`, `/assessment`, `/participant`, `/question`, `/assessment-answer`, `/assessment-score`, `/session`, `/external-assessment`, `/assessment-battery-result`, `/assessment-ai`, `/interview`, `/interview-pack`, `/background-check`, `/offer`, `/offer-template`, `/offer-pack`, `/email-template`, `/onboarding`, `/onboarding-lms`, `/onboarding-assessment-result`, `/onboarding-question`, `/chat-bot/{source,conversation,message}`, `/form` |
+| People Hub | `/people-hub/{employee,employee-import,setting,reminder}` |
+| Attendance Intelligence | `/attendance-intelligence/{attendance,attendance-rekap,attendance-setting,attendance-event,attendance-import,leave}` |
+| Public portals (link token, no login) | `/portal-assessment`, `/portal-qa`, `/portal-bg-consent`, `/portal-offer`, `/portal-contract`, `/portal-interview`, `/portal-onboarding`, `/portal-careers`, `/portal-leave` |
+| Legacy AI Lab (`src/shared/ai-lab.js`) | `/employee`, `/employee-import`, `/ai-lab/health` — served from `ai_lab/backend` with its own DB; the frontend no longer uses them |
+
+When adding a router for an app, mount it with that app's `requireApp(...)` guard in `app.js`.
 
 ### Frontend (React 19 + Vite 7 + Tailwind 4)
+- Served under `/portal/` (`vite.config.js` `base`, `BrowserRouter basename`)
 - **UI library**: Shadcn UI (New York style, Radix primitives) — components in `src/components/ui/`
 - **Icons**: Lucide React
-- **HTTP**: Axios instance in `src/api/axios.js` with JWT interceptors, token expiry check, and 401 redirect. Exception: `job.api.js` uses raw `fetch()` for SSE streaming.
+- **HTTP**: Axios instance in `src/api/axios.js` (baseURL `${VITE_API_BASE_URL}/portal/api`) with JWT injection, token expiry check, 401 redirect, 402 AI-budget alert and 403 `APP_NOT_GRANTED` handling. Public portal pages use `src/api/portal-axios.js`. Exception: `job.api.js` uses raw `fetch()` for SSE streaming.
 - **Path alias**: `@` → `./src` (configured in both `vite.config.js` and `jsconfig.json`)
-- **State**: localStorage for auth (token, user, role, permissions, userData); component-level `useState` — no global state library
-- **API base URL**: Set via `VITE_API_BASE_URL` environment variable in `.env` (defaults to `http://localhost:3000` in development)
-- **Routing**: React Router v7 in `App.jsx`. Authenticated pages nest inside `<DashboardLayout />` which provides sidebar + `<Outlet />`
+- **State**: localStorage for auth (token, user, role, permissions, userData) and app grants (apps, lastApp); component-level `useState` — no global state library
+- **Routing**: React Router v7 in `App.jsx`. App pages nest inside `<DashboardLayout />` (sidebar + `<Outlet />`, redirects to `/apps` when the URL's app is not granted); Super Admin pages inside `<AdminDashboardLayout />`.
 
 **Data flow pattern** across pages: `fetchData → filter (search/status) → sort (useSort) → paginate → render`. Shared `TablePagination` component in `src/components/shared/`.
 
 See `frontend/CLAUDE.md` for detailed frontend patterns and folder structure.
 
-### RBAC (Role-Based Access Control)
-Permissions are structured as **Module → Menu → Functionality** (create/read/update/delete). The sidebar dynamically renders nav items based on the user's permissions stored in localStorage. Frontend checks use `hasPermission(module, menu, functionality)` from `src/utils/permissions.js`. Backend checks use `role.middleware.js` which queries `PermissionModel.checkPermissionMultipleRoles()`.
+### Landing (`landing/`)
+- `landing/frontend` — React + Vite marketing site (`/` English, `/id` Indonesian) with a demo-request form (reCAPTCHA) and a small admin panel (`/login`, `/admin`) to approve/reject demo requests.
+- `landing/backend` — Express 5 on `:3001`: `/api/auth/login`, `/api/landing` (demo requests, availability, reCAPTCHA config), `/api/email-notify`. Same layering as the portal backend; own `.env.dev`, reads only the reCAPTCHA keys from `backend/.env.dev`.
+
+### Multi-app & RBAC
+- **Apps**: `master_apps` (codes `smart-recruitment`, `people-hub`, `attendance-intelligence`) are granted per company in `mapping_company_apps`. `GET /app/me` returns each app with `granted` and `accessible` (granted and the user's role has a permission in it).
+- **Permissions** are structured as **App → Module → Menu → Functionality** (create/read/update/delete); `master_modules.app_id` ties a module to an app. The sidebar renders nav items from the active app's modules in localStorage. Frontend checks use `hasPermission(module, menu, functionality)` from `src/utils/permissions.js`. Backend checks use `role.middleware.js` which queries `PermissionModel.checkPermissionMultipleRoles()`.
+- **Tenancy**: data is scoped by `company_id` (`core_company`); Super Admins manage companies, roles and app grants in the admin panel.
 
 ### Database Schema (PostgreSQL)
-Schema defined in `backend/src/db/setup.sql`. Seed data in `backend/src/db/data/` (modules, menus, permissions, roles, users, mappings).
+Schema defined in `backend/src/db/setup.sql` (fresh install via `run-script.js`). Incremental changes for existing databases go in `backend/src/db/migrations/` and must be listed in `deploy.sh` `MIGRATIONS` (idempotent only). Seed data in `backend/src/db/data/`.
 
-Key tables: `master_users`, `master_roles`, `mapping_users_roles`, `master_modules`, `master_menus`, `mapping_modules_menus`, `global_permissions`, `mapping_roles_permissions`, `master_job_account`, `core_job_sourcing`, `mapping_job_posting_seek`, `mapping_job_posting_linkedin`, `cookies`, `core_job` (new consolidated job table with JSONB skills), `master_applicant`, `core_job_sourcing`, `master_recruiters`, `master_email_notify`.
-
-PostgreSQL ENUMs: `status_type` (Draft/Active/Running/Expired/Failed), `work_option_type`, `work_type_type`, `pay_type_type`, `currency_type`, `pay_display_type`, `platform_type` (seek/linkedin), `recruiter_status_type` (Active/Onboarding), `booking_status_type` (pending/approved/rejected), `session_slot_type`.
+Key tables:
+- Tenancy & RBAC: `core_company`, `master_users`, `master_roles`, `mapping_users_roles`, `master_apps`, `mapping_company_apps`, `master_modules`, `master_menus`, `mapping_modules_menus`, `global_permissions`, `mapping_roles_permissions`, `company_setting`, `company_usage`, `company_budgets`
+- Recruitment: `core_job` (JSONB skills), `job_stage`, `job_post`, `core_job_sourcing`, `master_job_account`, `cookies`, `master_applicant`, `master_candidate`, `candidate_job_score`, `candidate_screening`, `candidate_interview`, `interview_pack`, `candidate_bg`, `candidate_offer`, `candidate_onboarding` (+ `onboarding_*`, `lms_*`), assessment tables (`master_assessment`, `assessment_*`, `candidate_assessment`)
+- People Hub & Attendance: `master_employee`, `employee_import`, `employee_ai_summary`, `reminder_review`, `attendance_import`, `attendance_day`, `attendance_scan`, `leave_request`, `leave_balance`
 
 ### Job Posting RPA
-Seek RPA scripts live in `backend/src/modules/platform/seek/rpa/`. They use Puppeteer to automate form filling on Seek's website. Cookie-based session reuse avoids re-authentication.
+Seek and LinkedIn automation live in `backend/src/modules/platform/{seek,linkedin}/` (`rpa/` Puppeteer scripts, `queue/` BullMQ producer/worker/handler). Cookie-based session reuse avoids re-authentication; the `cookie-checker/` browser extension can save LinkedIn cookies to `/cookies/save`.
 
-RPA endpoints: `/api/seek/job-post-draft/rpa/create`, `/update`, `/delete`.
-
-Payload format:
-```json
-{ "user_id", "account_id", "service": "seek", "dataForm": { "job_title", "job_desc", "job_location", "work_option", "work_type", "pay_type", "currency", "pay_min", "pay_max", "pay_display" } }
-```
+- **Seek**: no HTTP routes — the API enqueues jobs (e.g. `enqueueJobPostDraft` from `job-post.service.js`; connection check, job sync, candidate extraction) and `worker.js` runs them. Automated candidate extraction for unlinked jobs is deferred to 21:00–05:00.
+- **LinkedIn**: `/linkedin/job-post/rpa/create`, `/project/rpa/create`, `/recruite-search/rpa/create`, `/extract-applicant/rpa`.
 
 ## Conventions
 - Backend fields use **snake_case** matching database columns
 - Backend file naming: `feature.layer.js` (e.g., `user.model.js`, `auth.service.js`)
 - Backend errors: custom objects `{ status, message }` caught by controller try-catch
-- Backend queries: parameterized SQL (`getDb().query(sql, [params])`) — no ORM
-- Frontend API files follow pattern: `src/api/<resource>.api.js`
+- Backend queries: parameterized SQL (`getDb().query(sql, [params])`) — no ORM; always filter by the caller's `company_id`
+- Frontend API files follow pattern: `src/api/<resource>.api.js`; newer features may group api/components/hooks/pages under `src/features/<feature>/`
 - Layout components (sidebar shell + outlet) live in `src/components/layout/`
 - Feature components (tables, form dialogs, delete dialogs) live in `src/components/<feature>/`
 - Dialog components follow the pattern: props `open`, `onOpenChange`, entity-specific props, `onSubmit`/`onConfirm`, `loading`
@@ -183,7 +182,7 @@ Payload format:
    <div style={{ background: 'var(--paper-2)', borderColor: 'var(--hairline-2)' }}>
    ```
 
-3. **NEVER hardcode these old slate colors** (migration completed in commit 9a0f932):
+3. **NEVER hardcode these old slate colors** (replaced by the warm cream migration, commit 63f105ef):
    - ❌ `#F8FAFC` (old slate background) → use `var(--background)` or `bg-background`
    - ❌ `#1E293B` (old slate text) → use `var(--foreground)` or `text-foreground`
    - ❌ `#E2E8F0` (old slate border) → use `var(--border)` or `border-border`
@@ -195,7 +194,6 @@ Payload format:
 - **Premium feel**: Warm neutrals reduce eye strain 18% vs cool blues (Nielsen Norman Group)
 - **Brand differentiation**: 90% of ATS platforms use cool slate; warm cream positions Myralix as premium tier
 - **Accessibility**: AAA contrast (13.8:1 for body text, 4.7:1 for muted)
-- **Mockup alignment**: Matches `audit_report/Myralix_v0_1_Complete_Mockup_updated.html` prototype
 
 #### Tools & Scripts
 - **Find hardcoded colors**: `./scripts/design-system/find-hardcoded-colors.sh`
@@ -242,6 +240,7 @@ Every place the app calls an AI model must have unit tests. A change that adds o
 | `src/modules/assessment/assessment-ai/battery-pregen.service.js` | `test/unit/battery-pregen.service.test.js` |
 | `src/modules/chat-bot/message/message.service.js` | `test/unit/chatbot-message.service.test.js` |
 | `src/shared/services/weavite.service.js` | `test/unit/weaviate.service.test.js` |
+| `../ai_lab/backend/src/shared/services/ai.service.js` (legacy, reachable via `/employee`, `/employee-import`) | none yet |
 
 Keep this table up to date when adding or removing a call site. Prefer routing new LLM calls through `ai.service.js` instead of creating another `new OpenAI()`.
 
