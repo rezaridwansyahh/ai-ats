@@ -159,6 +159,9 @@ const ATTENDANCE_MENU_KEYS = {
   'Impor mesin absensi':  'Attendance Import',
   'Absen klik (PWA)':     'Attendance Clock',
   'Pengaturan':           'Attendance Settings',
+  'Leave & Balance':     'Attendance Leave',
+  'Impor mesin absensi': 'Attendance Import',
+  'Absen klik (PWA)':    'Attendance Clock',
 };
 
 const ATTENDANCE_MENU_ORDER = [

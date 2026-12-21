@@ -51,6 +51,8 @@ import { run as seedBatteryCQuestions } from './assessment-questions/03-battery-
 import { run as seedBatteryDQuestions } from './assessment-questions/04-battery-d.js';
 import employeesData, { COMPANY_ID } from '../data/employees.js';
 import attendanceData from '../data/attendance.js';
+import leaveRequestsData from '../data/leave_requests.js';
+import leaveBalancesData from '../data/leave_balances.js';
 
 const seed = async () => {
   await getDb().query('BEGIN');
@@ -762,6 +764,29 @@ const seed = async () => {
       );
     }
 
+    // 0e. Leave & Balance (rows carry a NIK, the tables store employee_id)
+    for (const l of leaveRequestsData) {
+      const employeeId = employeeIdByNik.get(l.nik);
+      if (!employeeId) throw new Error(`Seed: leave request ${l.id} has unknown NIK ${l.nik}`);
+      await getDb().query(
+        `INSERT INTO leave_request (id, employee_id, jenis, tgl_mulai, tgl_selesai, alasan, status, token_expires_at, decided_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, CASE WHEN $8::boolean THEN NOW() + INTERVAL '72 hours' END, $9)`,
+        [l.id, employeeId, l.jenis, l.tgl_mulai, l.tgl_selesai, l.alasan, l.status, l.status === 'Menunggu atasan', l.decided_at]
+      );
+    }
+    await getDb().query(
+      `SELECT setval(pg_get_serial_sequence('leave_request', 'id'), (SELECT MAX(id) FROM leave_request))`
+    );
+
+    for (const b of leaveBalancesData) {
+      const employeeId = employeeIdByNik.get(b.nik);
+      if (!employeeId) throw new Error(`Seed: leave balance has unknown NIK ${b.nik}`);
+      await getDb().query(
+        `INSERT INTO leave_balance (employee_id, tahun, terpakai_awal, penyesuaian, catatan)
+         VALUES ($1, $2, $3, $4, $5)`,
+        [employeeId, b.tahun, b.terpakai_awal, b.penyesuaian, b.catatan]
+      );
+    }
 
     console.log(`Seeded budgets for ${companyBudgetsData.length + unseededCompanies.length} companies`);
 

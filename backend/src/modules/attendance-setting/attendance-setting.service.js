@@ -4,6 +4,7 @@ import { isRealDate } from '../../shared/utils/date.util.js';
 export const DEFAULTS = {
   jam_masuk: '08:00', jam_pulang: '17:00', toleransi_menit: 10, istirahat_jam: 1, lembur_min_menit: 30,
   batas_terlambat: 4, batas_bradford: 20, batas_persen_hadir: 90, batas_lupa_absen: 2, hari_libur: [],
+  hak_cuti_tahunan: 12, cuti_bersama: 0,
 };
 
 const bad = (message) => ({ status: 400, message });
@@ -44,6 +45,8 @@ const RULES = {
   batas_bradford: int('batas_bradford', 1, 1000),
   batas_persen_hadir: int('batas_persen_hadir', 1, 100),
   batas_lupa_absen: int('batas_lupa_absen', 1, 31),
+  hak_cuti_tahunan: int('hak_cuti_tahunan', 0, 60),
+  cuti_bersama: int('cuti_bersama', 0, 30),
   hari_libur: (v) => {
     if (!Array.isArray(v)) throw bad('hari_libur must be a list of dates (YYYY-MM-DD)');
     if (v.length > 366) throw bad('hari_libur cannot have more than 366 dates');

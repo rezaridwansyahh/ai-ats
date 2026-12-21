@@ -80,6 +80,8 @@ import AttendanceRekapDetailPage from "./pages/AttendanceRekapDetail"
 import AttendanceSettingPage from "./pages/AttendanceSetting"
 import AttendanceEventPage from "./pages/AttendanceEvent"
 import AttendanceImportPage from "./pages/AttendanceImport"
+import AttendanceLeavePage from "./pages/AttendanceLeave"
+import LeavePortalPage from "./pages/portal/LeavePortal"
 
 function App() {
   return (
@@ -103,6 +105,7 @@ function App() {
         <Route path="/interview/:token" element={<InterviewPackPortal />} />
         <Route path="/selection/onboarding/curriculum-maker" element={<OnboardingContent />} />
         <Route path="/selection/onboarding/curriculum" element={<OnboardingLmsPreview />} />
+        <Route path="/leave/:token" element={<LeavePortalPage />} />
 
         {/* All authenticated routes share DashboardLayout */}
         <Route element={<DashboardLayout />}>
@@ -179,6 +182,7 @@ function App() {
         <Route path="/attendance/pengaturan" element={<AttendanceSettingPage />} />
         <Route path="/attendance/absen" element={<AttendanceEventPage />} />
         <Route path="/attendance/impor" element={<AttendanceImportPage />} />
+        <Route path="/attendance/cuti" element={<AttendanceLeavePage />} />
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}
