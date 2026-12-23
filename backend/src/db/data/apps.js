@@ -4,6 +4,7 @@ export const APP_IDS = {
   SMART_RECRUITMENT: 1,
   PEOPLE_HUB: 2,
   ATTENDANCE_INTELLIGENCE: 3,
+  ASK_HR: 4,
 };
 
 // Granted to every new company (seed, register, superadmin create).
@@ -39,5 +40,15 @@ export default [
     base_path: '/attendance',
     status: 'active',
     sort_order: 3,
+  },
+    {
+    id: APP_IDS.ASK_HR,
+    code: 'ask-hr',
+    name: 'Ask HR',
+    description: 'Company policy answers and HR assistant.',
+    icon: 'MessagesSquare',
+    base_path: '/ask-hr',
+    status: 'active',
+    sort_order: 4,
   },
 ];

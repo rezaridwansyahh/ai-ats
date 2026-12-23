@@ -7,6 +7,7 @@ export const SMART_RECRUITMENT = 'smart-recruitment';
 const APP_PREFIXES = [
   ['/people', 'people-hub'],
   ['/attendance', 'attendance-intelligence'],
+  ['/ask-hr', 'ask-hr'],
 ];
 
 // Pages that belong to the company rather than to one app. They open inside

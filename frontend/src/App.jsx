@@ -82,6 +82,8 @@ import AttendanceEventPage from "./pages/AttendanceEvent"
 import AttendanceImportPage from "./pages/AttendanceImport"
 import AttendanceLeavePage from "./pages/AttendanceLeave"
 import LeavePortalPage from "./pages/portal/LeavePortal"
+import AskHrPage from './pages/AskHr';
+
 
 function App() {
   return (
@@ -184,6 +186,8 @@ function App() {
         <Route path="/attendance/impor" element={<AttendanceImportPage />} />
         <Route path="/attendance/cuti" element={<AttendanceLeavePage />} />
         <Route path="/attendance/*" element={<AppComingSoonPage code="attendance-intelligence" />} />
+
+        <Route path="/ask-hr/*" element={<AskHrPage />} />
 
         {/* Catch-all: any unregistered path shows Coming Soon */}
         <Route path="*" element={<ComingSoonPage />} />

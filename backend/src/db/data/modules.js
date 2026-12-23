@@ -9,4 +9,5 @@ export default [
   { id: 6, name: 'Offer & Onboard', app_id: APP_IDS.SMART_RECRUITMENT },
   { id: 7, name: 'People Hub',      app_id: APP_IDS.PEOPLE_HUB },
   { id: 8, name: 'Attendance',      app_id: APP_IDS.ATTENDANCE_INTELLIGENCE },
+  { id: 9, name: 'Ask HR',          app_id: APP_IDS.ASK_HR },
 ];

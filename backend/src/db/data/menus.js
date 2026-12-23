@@ -55,4 +55,13 @@ export default [
   { id: 41, name: 'Impor mesin absensi' },  // ai_lab: Impor mesin absensi
   { id: 42, name: 'Absen klik (PWA)' },           // ai_lab: Absen klik (PWA)
   { id: 43, name: 'Attendance Settings' },        // ai_lab: Pengaturan
+
+  // Ask HR
+  { id: 44, name: 'Ask HR Chat' },        // M2-01
+  { id: 45, name: 'Policy Library' },     // M2-02
+  { id: 46, name: 'Policy Upload' },      // M2-03
+  { id: 47, name: 'HR Queue' },           // M2-04
+  { id: 48, name: 'HR Assistant' },       // M2-05
+  { id: 49, name: 'Question Analytics' }, // M2-06
+  { id: 50, name: 'Ask HR Settings' },    // M2-07
 ];

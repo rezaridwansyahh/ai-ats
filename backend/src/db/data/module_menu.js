@@ -48,4 +48,12 @@ export default [
   { id: 41, module_id: 8, menu_id: 41 }, // Attendance → Attendance Machine Import
   { id: 42, module_id: 8, menu_id: 42 }, // Attendance → Click Attendance
   { id: 43, module_id: 8, menu_id: 43 }, // Attendance → Attendance Settings
+
+  { id: 44, module_id: 9, menu_id: 44 }, // Ask HR → Ask HR Chat
+  { id: 45, module_id: 9, menu_id: 45 }, // Ask HR → Policy Library
+  { id: 46, module_id: 9, menu_id: 46 }, // Ask HR → Policy Upload
+  { id: 47, module_id: 9, menu_id: 47 }, // Ask HR → HR Queue
+  { id: 48, module_id: 9, menu_id: 48 }, // Ask HR → HR Assistant
+  { id: 49, module_id: 9, menu_id: 49 }, // Ask HR → Question Analytics
+  { id: 50, module_id: 9, menu_id: 50 }, // Ask HR → Ask HR Settings
 ];

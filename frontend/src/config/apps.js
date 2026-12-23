@@ -1,4 +1,4 @@
-import { Briefcase, Users, CalendarClock, LayoutGrid } from 'lucide-react';
+import { Briefcase, Users, CalendarClock, LayoutGrid, MessagesSquare } from 'lucide-react';
 
 // Display metadata keyed by master_apps.code. Name, description, base_path
 // and status come from the API; this only adds what the UI needs on top.
@@ -26,6 +26,16 @@ export const APP_META = {
       'Leave requests and approvals',
       'Attendance import',
       'Burnout and workload signals',
+    ],
+  },
+  'ask-hr': {
+    shortName: 'Ask HR',
+    icon: MessagesSquare,
+    features: [
+      'Policy questions with cited sources',
+      'Policy library and document upload',
+      'Escalation queue for HR',
+      'HR case assistant',
     ],
   },
 };
