@@ -1,264 +1,70 @@
-# Myralix ATS — AI-Powered Features
-
-> Last updated: 2026-07-14  
-> All AI features use **OpenAI GPT-4o-mini** via `backend/src/shared/services/ai.service.js`  
-> All AI calls are gated by **monthly budget caps** (`CompanyUsageService`) — returns HTTP 402 when exceeded.
-
----
-
-## 1. Job Description Generation
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/job/generate` |
-| **Backend file** | `backend/src/modules/job/job.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | SSE streaming (chunked text) |
-| **Frontend** | `frontend/src/api/job.api.js` (raw `fetch()` for SSE), `frontend/src/pages/JobCreate.jsx` / `JobEdit.jsx` |
-
-**What it does:**  
-Accepts an uploaded file (PDF/DOCX/TXT) or pasted text and streams a structured job description back in real time. The generated output populates all job fields (title, responsibilities, requirements, salary range, etc.).
-
-**Input:** Raw file upload or plain text  
-**Output:** Streamed JSON-structured job description
-
----
-
-## 2. CV Facet Extraction
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/screening/extract-facets` |
-| **Backend file** | `backend/src/modules/screening/screening.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/AIScreening.jsx`, `AIScreeningCandidate.jsx` |
-
-**What it does:**  
-Parses a candidate's CV/resume and extracts structured facets: education, work history, skills, certifications, languages, and inferred competency signals. Stored in `screening_candidates` for downstream scoring.
-
-**Input:** CV text (extracted from PDF/DOCX via `file-parser.js`)  
-**Output:** Structured JSON of candidate facets
-
----
-
-## 3. AI Rubric Generation
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/screening/rubric/:job_id` |
-| **Backend file** | `backend/src/modules/screening/screening.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/AIScreening.jsx` |
-
-**What it does:**  
-Generates a scoring rubric tailored to the job description — defining weighted criteria across cognitive, personality, and work attitude dimensions. Managers can review and edit the rubric before scoring begins.
-
-**Input:** Job description + role requirements  
-**Output:** JSON rubric with weighted criteria per pillar
-
----
-
-## 4. Candidate Scoring
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/screening/score` (single), `POST /api/screening/score-bulk/:job_id` (bulk) |
-| **Backend file** | `backend/src/modules/screening/screening.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/AIScreening.jsx`, `AIScreeningCandidate.jsx` |
-
-**What it does:**  
-Scores a candidate against the job rubric across three pillars: Cognitive (learning capacity, problem-solving), Personality (character fit for the role), and Work Attitude (orientation, preferences, style). Returns 0–100 scores per pillar plus overall.
-
-**Input:** Candidate CV facets + job rubric  
-**Output:** Pillar scores (cognitive/personality/workAttitude/overall), detailed rationale per criterion
-
----
-
-## 5. AI Matching (Ranked List)
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/screening/match/:job_id` |
-| **Backend file** | `backend/src/modules/screening/screening.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/AIScreening.jsx` |
-
-**What it does:**  
-Runs AI Matching across all scored candidates for a job and produces a ranked shortlist with recommendation labels (Recommended / Consider / Not Recommended). The calibration view (L4) uses these results for batch decisions.
-
-**Input:** All candidate scores for a job  
-**Output:** Ranked candidate list with match tier and recommendation
-
----
-
-## 6. Follow-up Q&A Generation
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/screening/generate-qa/:screening_id` |
-| **Backend file** | `backend/src/modules/screening/screening.service.js` |
-| **Model** | `gpt-4o-mini`, temperature `0.4` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/AIScreeningCandidate.jsx` |
-
-**What it does:**  
-Generates personalized follow-up questions based on gaps or ambiguities found in the candidate's CV facets and scoring rationale. Questions are sent to the candidate via email with a secure portal link.
-
-**Input:** Candidate CV facets + scoring result + job rubric  
-**Output:** Ordered list of targeted questions (typically 3–5)
-
----
-
-## 7. Interview Question Generation
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/interview/generate-questions/:job_id` |
-| **Backend file** | `backend/src/modules/interview/interview.service.js` |
-| **Model** | `gpt-4o-mini`, temperature `0.4` |
-| **Response mode** | JSON (non-streaming) |
-| **Frontend** | `frontend/src/pages/InterviewPrep.jsx` (or equivalent) |
-
-**What it does:**  
-Generates structured interview questions based on the job description and required competencies. Covers behavioral, situational, and technical question types. Interviewers can lock the rubric to standardize scoring across panelists.
-
-**Input:** Job description + competency framework  
-**Output:** Categorized question bank with suggested follow-ups
-
----
-
-## 8. Assessment Section Interpretation
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/assessment-ai/generate-section` |
-| **Backend file** | `backend/src/modules/assessment/assessment-ai/assessment-ai.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | SSE streaming |
-| **Frontend** | `frontend/src/components/assessment-*/report/ReportView.jsx` |
-
-**What it does:**  
-Generates a narrative interpretation for each section of a psychometric battery (e.g., cognitive subtest results, personality trait scores). The narrative is streamed in real time and displayed in the report view. Managers can regenerate or edit the narrative.
-
-**Batteries supported:** A, B, C, D (each has its own `ReportView.jsx` and `report-utils.js`)
-
-**Input:** Section scores + subtest raw data for a candidate  
-**Output:** Streamed human-readable narrative (HTML) per section
-
----
-
-## 9. Assessment Synthesis (Overall Narrative)
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | `POST /api/assessment-ai/generate-synthesis` |
-| **Backend file** | `backend/src/modules/assessment/assessment-ai/assessment-ai.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | SSE streaming |
-| **Frontend** | `frontend/src/components/assessment-*/report/ReportView.jsx` |
-
-**What it does:**  
-Generates a holistic synthesis narrative that integrates all section interpretations into one cohesive assessment conclusion. This is the executive summary used by the hiring manager in the Score & Decide tab.
-
-**Input:** All section narratives + pillar scores + profile data  
-**Output:** Streamed synthesis narrative (HTML)
-
----
-
-## 10. Pre-Generated Battery Narratives (Background)
-
-| Field | Value |
-|-------|-------|
-| **Trigger** | On assessment session completion |
-| **Backend file** | `backend/src/modules/assessment/assessment-battery-result/assessment-battery-result.service.js` |
-| **Model** | `gpt-4o-mini` |
-| **Response mode** | Async fire-and-forget |
-| **Frontend** | `ScoreDecideTab.jsx` polls for completion |
-
-**What it does:**  
-When a candidate completes an assessment session, the system automatically kicks off AI narrative generation in the background (no user action required). The Score & Decide tab polls and displays a progress indicator until narratives are ready.
-
-**Input:** Completed session answers + scoring data  
-**Output:** Pre-computed section + synthesis narratives stored in `assessor_state` JSONB
-
----
-
-## 11. Background Check Claim Extraction
-
-| Field | Value |
-|-------|-------|
-| **Endpoint** | Internal / background check module |
-| **Backend file** | `backend/src/modules/` (background check service) |
-| **Model** | `gpt-4o-mini`, temperature `0.1` |
-| **Response mode** | JSON (non-streaming) |
-
-**What it does:**  
-Extracts verifiable claims from candidate-submitted documents during background check processing (employment history dates, job titles, credentials). Low temperature ensures deterministic extraction.
-
-**Input:** Candidate document text  
-**Output:** Structured list of verifiable claims
-
----
-
-## AI Cost Management
-
-| Field | Value |
-|-------|-------|
-| **Service** | `backend/src/modules/company-usage/company-usage.service.js` |
-| **Default monthly cap** | $100 USD |
-| **On cap exceeded** | HTTP 402 (Payment Required) |
-| **Tracking** | All AI calls logged with token usage, cost estimate, feature tag |
-
-**How it works:**  
-Every AI feature calls `CompanyUsageService.checkBudgetOrThrow(companyId, featureTag)` before making any OpenAI request. If the company's monthly AI spend has reached the cap, the call is rejected with a 402 error and a user-facing message. Usage is tracked per company and resets monthly.
-
----
-
-## Architecture Overview
-
-```
-Frontend (React 19)
-│
-├── SSE features (raw fetch): Job Generation, Section Interpretation, Synthesis
-└── JSON features (axios): All screening, scoring, Q&A, interview questions
-        │
-        ▼
-Backend (Express 5)
-│
-├── CompanyUsageService ──→ Budget check (before every AI call)
-│
-├── ai.service.js ──────→ OpenAI client (gpt-4o-mini)
-│       ├── streamCompletion()   — for SSE endpoints
-│       └── jsonCompletion()     — for structured JSON endpoints
-│
-└── Feature modules
-    ├── screening/        — CV extraction, scoring, matching, Q&A
-    ├── job/              — Job description generation
-    ├── interview/        — Question generation
-    └── assessment/
-        └── assessment-ai/ — Section interpretation + synthesis
-```
-
----
-
-## Quick Reference Table
-
-| # | Feature | Endpoint | Mode | Temp |
-|---|---------|----------|------|------|
-| 1 | Job Description Generation | `POST /job/generate` | SSE | default |
-| 2 | CV Facet Extraction | `POST /screening/extract-facets` | JSON | default |
-| 3 | AI Rubric Generation | `POST /screening/rubric/:job_id` | JSON | default |
-| 4 | Candidate Scoring (single) | `POST /screening/score` | JSON | default |
-| 4b | Candidate Scoring (bulk) | `POST /screening/score-bulk/:job_id` | JSON | default |
-| 5 | AI Matching / Ranking | `POST /screening/match/:job_id` | JSON | default |
-| 6 | Follow-up Q&A Generation | `POST /screening/generate-qa/:id` | JSON | 0.4 |
-| 7 | Interview Question Generation | `POST /interview/generate-questions/:job_id` | JSON | 0.4 |
-| 8 | Assessment Section Interpretation | `POST /assessment-ai/generate-section` | SSE | default |
-| 9 | Assessment Synthesis | `POST /assessment-ai/generate-synthesis` | SSE | default |
-| 10 | Pre-Generated Narratives | (background, on session complete) | Async | default |
-| 11 | Background Check Extraction | (internal) | JSON | 0.1 |
+# Myralix — AI-Powered Features
+
+Every AI call goes to **OpenAI `gpt-4o-mini`**. Calls in `ai.service.js`, `assessment-ai.service.js` and `battery-pregen.service.js` check the company's monthly budget first (`CompanyUsageService.checkBudgetOrThrow`, HTTP 402 when exceeded) and log model, operation and token usage to `company_usage`. **Exception:** the onboarding assistant (`chat-bot/message/message.service.js`) and Weaviate embeddings are not budget-checked or logged yet.
+
+AI call sites (each must have unit tests — see `CLAUDE.md` → *AI Usage Must Be Unit Tested*):
+
+| Source | Used for |
+|--------|----------|
+| `backend/src/shared/services/ai.service.js` | Almost everything below (one shared OpenAI client) |
+| `backend/src/modules/assessment/assessment-ai/assessment-ai.service.js` | Assessment narratives on demand (SSE) |
+| `backend/src/modules/assessment/assessment-ai/battery-pregen.service.js` | Assessment narratives pre-generated in the background |
+| `backend/src/modules/chat-bot/message/message.service.js` | Onboarding assistant replies |
+| `backend/src/shared/services/weavite.service.js` | Weaviate (OpenAI vectorizer) retrieval for the onboarding assistant |
+
+All endpoints below are relative to `/api` (or `/portal/api`).
+
+## Smart Recruitment
+
+| # | Feature | Endpoint / trigger | `ai.service` function | Mode | Temp |
+|---|---------|--------------------|-----------------------|------|------|
+| 1 | Job description generation (from form fields + optional PDF/DOCX/TXT) | `POST /job/generate` | `generateStream` | SSE | default |
+| 2 | Job skills suggestion | `POST /job/generate-skills` | `generateJobSkills` | JSON | 0.2 |
+| 3 | CV facet extraction (education, work history, skills, …) stored on the applicant | `POST /screening/extract-facets/:applicant_id`, `POST /screening/parse-bulk`; Seek/LinkedIn applicant import | `extractFacetsFromFile`, `extractFacets` (uses `restructureJobPosition`) | JSON | 0.2 |
+| 4 | Quick applicant ↔ job score | `POST /screening/score`, `POST /screening/score-bulk/:job_id` | `scoreApplicantAgainstJob` | JSON | 0.2 |
+| 5 | AI Matching with the job's rubric (rubric itself is edited via `GET/PUT /screening/rubric/:job_id`, not generated) | `POST /screening/match/:job_id`, `POST /screening/job/:job_id/score-candidate`, `POST /screening/job/:job_id/match-bulk[/rerun-all\|/score-pending]` (bulk runs go through the match-rescore queue) | `scoreWithRubric` | JSON | 0.2 |
+| 6 | Follow-up Q&A for a candidate, then sent through the QA portal | `POST /screening/screening/:screening_id/qa/generate` | `generateFollowupQuestions` | JSON | 0.4 |
+| 7 | Interview questions per job | `POST /interview/job/:job_id/prep/questions/generate` | `generateInterviewQuestions` | JSON | 0.4 |
+| 8 | Interview rubric anchors | `POST /interview/job/:job_id/prep/rubric/generate-anchors` | `generateRubricAnchors` | JSON | 0.4 |
+| 9 | CV → talent pool / applicant (upload, career page apply, CV upload queue) | `POST /sourcing/upload-cv`, `POST /portal-careers/:slug/jobs/:job_id/apply`, `src/bullmq/cv/` worker | `extractCvForTalentPool` | JSON | 0.2 |
+| 10 | Background check claim extraction | `POST /background-check/:bg_id/claims/extract` | `extractBgClaims` | JSON | 0.1 |
+
+### Assessment narratives
+
+| # | Feature | Endpoint / trigger | Source | Mode | Temp |
+|---|---------|--------------------|--------|------|------|
+| 11 | Section interpretation | `POST /assessment-ai/generate-section` | `assessment-ai.service.js` | SSE | 0.6 |
+| 12 | Overall synthesis | `POST /assessment-ai/generate-synthesis` | `assessment-ai.service.js` | SSE | 0.6 |
+| 13 | Pre-generated battery report (A/B/C/D) | On first submit with status `completed` (`POST /assessment-battery-result`), or `POST /assessment-battery-result/:id/regenerate-narrative` | `battery-pregen.service.js` | async, fire-and-forget | 0.2 |
+
+Frontend: `components/assessment-{a,b,c,d}/report/ReportView.jsx` and `components/assessment/hooks/useNarrativeAI.js`.
+
+### Onboarding assistant
+
+| # | Feature | Endpoint | Source |
+|---|---------|----------|--------|
+| 14 | Upload/index company documents for the assistant (chunk → embed in Weaviate) | `POST /chat-bot/source` (staff) | `chat-bot/source/source.service.js` → `weavite.service.js` |
+| 15 | New-hire asks a question; answer grounded in retrieved chunks | `POST /chat-bot/message/conversation/:conversation_id` (onboarding portal token) | `chat-bot/message/message.service.js` (temp 0.3) |
+
+## People Hub
+
+| # | Feature | Endpoint | `ai.service` function | Temp |
+|---|---------|----------|-----------------------|------|
+| 16 | Employee AI summary | `POST /people-hub/employee/:id/summary` (cached, read with `GET`) | `summarizeEmployee` | 0.2 |
+| 17 | Scan an employee data form (PDF/JPG/PNG) into fields | `POST /people-hub/employee/scan` | `extractEmployeeFromDocument` | 0 |
+| 18 | Map spreadsheet columns to employee fields when the header is not recognized | `POST /people-hub/employee-import/{preview,validate,commit}` | `mapEmployeeColumns` | 0 |
+| 19 | Supervisor reminder drafts | `POST /people-hub/reminder/supervisor-summary` | `draftSupervisorReminders` | 0.2 |
+
+## Legacy
+
+The portal backend still mounts AI Lab's `/employee` and `/employee-import` routers (`backend/src/shared/ai-lab.js`), which call their own OpenAI client in `ai_lab/backend/src/shared/services/ai.service.js`. The portal frontend no longer uses them.
+
+## AI cost management
+
+| | |
+|---|---|
+| Service | `backend/src/modules/company-usage/company-usage.service.js` |
+| Default monthly cap | $100 per company (row created in `company_budgets` on first use) |
+| Over the cap | HTTP 402; the frontend Axios interceptor shows an alert |
+| Alerts | Slack webhook (`SLACK_BUDGET_ALERT_WEBHOOK`) once per month when usage reaches 80% |
+| Usage view | `GET /company-usage`, `/company-usage/summary`, `/company-usage/budget` (Settings → Billing); `PUT /company-usage/budget` needs Settings › Budget › update; `GET /company-usage/platform-summary` for Super Admin |

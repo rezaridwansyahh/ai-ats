@@ -1,147 +1,109 @@
 # Deployment Guide
 
-## Prerequisites
+Production runs on one Ubuntu server (`/home/ubuntu/ATS/ai-ats`) behind Apache at `myralix.com`. Every push to `master` triggers `.github/workflows/deploy.yml`:
 
-- Node.js v24+
-- npm v11+
-- PM2 (`npm install -g pm2`)
-- PostgreSQL (running on localhost:5432)
+1. **release** (GitHub-hosted runner) — semantic-release bumps the version, updates `CHANGELOG.md`, tags `vX.Y.Z` and publishes a GitHub Release.
+2. **deploy** (self-hosted runner on the server) — runs `./deploy.sh`. It runs even if the release step failed.
 
-## Project Structure
+## What runs where
 
 ```
-ai-ats/
-├── backend/          # ATS Backend  (Express, port 5000, managed by PM2)
-├── frontend/         # ATS Frontend (React + Vite, built to dist/)
-├── landing/
-│   ├── backend/      # Landing Backend (Express, port 3001, managed by nohup)
-│   └── frontend/     # Landing Frontend (React + Vite, built to dist/)
-└── deploy.sh         # Deployment script
+https://myralix.com/              → /var/www/html/landing     Landing frontend (static)
+https://myralix.com/api/*         → localhost:3001/api        Landing backend  (nohup)
+https://myralix.com/portal/       → /var/www/html/portal      Portal frontend  (static)
+https://myralix.com/portal/api/*  → localhost:3000/api        Portal backend   (pm2: ats-backend)
+                                                              Portal worker    (pm2: ats-worker)
 ```
 
-## Quick Deploy
+| Part | Source | Process | Port | Config |
+|------|--------|---------|------|--------|
+| Portal backend | `backend/app.js` (all apps; imports legacy routers from `ai_lab/backend`) | pm2 `ats-backend` | 3000 | `backend/.env.dev` |
+| Portal worker | `backend/worker.js` (Seek/LinkedIn RPA, CV parsing, match rescoring queues) | pm2 `ats-worker` | — | `backend/.env.dev` |
+| Portal frontend | `frontend/` → `frontend/dist/` | Apache static, base `/portal/` | — | `frontend/.env` |
+| Landing backend | `landing/backend/app.js` | `nohup`, log `/tmp/landing-backend.log` | 3001 | `landing/backend/.env.dev` (+ reCAPTCHA keys from `backend/.env.dev`) |
+| Landing frontend | `landing/frontend/` → `landing/frontend/dist/` | Apache static, root `/` | — | `landing/frontend/.env` |
+
+Also needed on the server: PostgreSQL (`localhost:5432`; the legacy `ai_lab` database only for `AI_LAB_DATABASE_URL`), Redis and Weaviate (`docker compose up -d`), `psql` (postgresql-client), PM2, and Node via nvm.
+
+The Apache vhosts are versioned in `landing/landing.conf` (HTTP) and `landing/landing-le-ssl.conf` (HTTPS, Let's Encrypt). `ProxyPass /portal/api` must stay **before** `Alias /portal`. `landing/renew-ssl.sh` renews the certificate and reloads Apache.
+
+## `deploy.sh` (production)
+
+No arguments — it always deploys everything, in this order, and stops at the first error (`set -e`):
+
+1. `git pull origin master`
+2. **Database migrations** — applies the files listed in the `MIGRATIONS` array (from `backend/src/db/migrations/`) with `psql`, using `DATABASEURL` from `backend/.env.dev`. Runs before the backend restart so new code never meets an old schema. Only list idempotent migrations (`IF NOT EXISTS`, `ON CONFLICT`): they run on every deploy.
+3. **Portal backend** — `npm install --production` in `backend/` and `ai_lab/backend/`, `node --check` on every file, `pm2 restart ats-backend`, then waits for `http://localhost:3000/api/` to answer (pm2 shows "online" even when an ESM import fails). If it doesn't answer, prints the pm2 error log and aborts. Restarts `ats-worker` (starts it on first run) and `pm2 save`.
+4. **Portal frontend** — `npm install && npm run build`, then `rsync --delete` of `frontend/dist/` to `/var/www/html/portal`.
+5. **Landing backend** — `npm install --production`, syntax check, kills the old `node …/landing/backend/app.js` and starts a new one with `nohup`.
+6. **Landing frontend** — `npm install && npm run build`, then `rsync --delete` to `/var/www/html/landing`.
+
+### Adding a migration
+
+1. Put the file in `backend/src/db/migrations/` and make it idempotent.
+2. Add its name to `MIGRATIONS` in `deploy.sh`.
+3. Also reflect the change in `backend/src/db/setup.sql` so fresh databases match.
+
+## Other scripts
+
+| Script | What it does |
+|--------|--------------|
+| `./deploy-dev.sh` | Like `deploy.sh`, but **resets the database** (`node src/db/run-script.js`: drop schema → seed) after asking for confirmation. Runs no migrations and no health check. Never use it on production data. |
+| `./deploy frontend.sh` | Rebuilds and syncs the portal frontend only. No `git pull`. |
+| `./backup-db.sh` | `pg_dump` of the portal database into `backend/backups/`, keeps 7 days. Meant for cron (every 3 hours). |
+| `./dev.sh` | Local development only (portal backend + frontend). |
+
+## First-time server setup
 
 ```bash
-# Deploy everything
-./deploy.sh
-
-# Or deploy specific service
-./deploy.sh backend
-./deploy.sh frontend
-./deploy.sh landing
-```
-
-## Deploy Script Commands
-
-| Command | Description |
-|---------|-------------|
-| `./deploy.sh` | Deploy all services (default) |
-| `./deploy.sh all` | Same as above |
-| `./deploy.sh backend` | ATS backend only — install deps + pm2 restart |
-| `./deploy.sh frontend` | ATS frontend only — install deps + vite build |
-| `./deploy.sh landing` | Landing backend + frontend |
-| `./deploy.sh landing-backend` | Landing backend only — install deps + restart process |
-| `./deploy.sh landing-frontend` | Landing frontend only — install deps + vite build |
-| `./deploy.sh status` | Show all running services |
-| `./deploy.sh logs` | Show recent logs from all services |
-| `./deploy.sh logs backend` | Tail ATS backend logs (pm2) |
-| `./deploy.sh logs landing` | Tail landing backend logs |
-
-## Services
-
-### ATS Backend
-
-- **Port:** 5000
-- **Process manager:** PM2 (name: `ats-backend`)
-- **Entry:** `backend/app.js`
-- **Config:** `backend/.env.dev`
-
-```bash
-# Manual commands
-pm2 restart ats-backend
-pm2 logs ats-backend
-pm2 status
-```
-
-### ATS Frontend
-
-- **Build output:** `frontend/dist/`
-- **Dev server:** `cd frontend && npm run dev` (port 5173)
-
-```bash
-# Manual build
-cd frontend && npm run build
-```
-
-### Landing Backend
-
-- **Port:** 3001
-- **Process manager:** nohup
-- **Entry:** `landing/backend/app.js`
-- **Logs:** `/tmp/landing-backend.log`
-
-```bash
-# Manual restart
-pkill -f "node landing/backend/app.js"
-cd landing/backend && nohup node app.js > /tmp/landing-backend.log 2>&1 &
-```
-
-### Landing Frontend
-
-- **Build output:** `landing/frontend/dist/`
-- **Dev server:** `cd landing/frontend && npm run dev`
-
-```bash
-# Manual build
-cd landing/frontend && npm run build
-```
-
-## Environment Variables
-
-Backend config lives in `backend/.env.dev`:
-
-```env
-DATABASEURL=postgresql://postgres:<password>@localhost:5432/ats
-JWT_SECRET=<your_jwt_secret>
-ENCRYPTION_KEY=<your_encryption_key>
-
-# Optional: "I'm not a robot" checkbox on login, register, career pages and the
-# landing demo form. This file is the only place the keys are read from (the
-# landing backend loads them from here too). Active only when both are set.
-# Use a reCAPTCHA v2 (checkbox) key pair with the app's domain registered,
-# otherwise nobody can pass the check and log in. Add "localhost" for local dev.
-RECAPTCHA_SITE_KEY=<your_site_key>
-RECAPTCHA_SECRET_KEY=<your_secret_key>
-```
-
-## First-Time Setup
-
-```bash
-# 1. Install PM2 globally
+# 1. Tools
 npm install -g pm2
+sudo apt install postgresql-client
 
-# 2. Setup database
-cd backend && node src/db/run-script.js
+# 2. Env files (see README.md for the keys)
+#    backend/.env.dev, frontend/.env, landing/backend/.env.dev, landing/frontend/.env
 
-# 3. Start ATS backend with PM2 for the first time
-cd backend && pm2 start app.js --name ats-backend
-pm2 save
+# 3. Redis + Weaviate
+docker compose up -d
 
-# 4. Deploy all
+# 4. Database (creates the schema and seeds — only on an empty database)
+cd backend && npm install && node src/db/run-script.js
+
+# 5. Register the portal backend with pm2 (deploy.sh only restarts it)
+pm2 start app.js --name ats-backend && pm2 save
+
+# 6. Apache
+sudo cp landing/landing.conf landing/landing-le-ssl.conf /etc/apache2/sites-available/
+sudo a2enmod proxy proxy_http rewrite ssl && sudo a2ensite landing landing-le-ssl
+sudo systemctl reload apache2
+
+# 7. Deploy everything
 ./deploy.sh
 ```
+
+`ats-worker` is created by `deploy.sh` on its first run.
 
 ## Monitoring
 
 ```bash
-# Check all services
-./deploy.sh status
+pm2 status
+pm2 logs ats-backend          # portal backend
+pm2 logs ats-worker           # queues / RPA
+tail -f /tmp/landing-backend.log
+pgrep -af "landing/backend/app.js"
 
-# View logs
-./deploy.sh logs            # All services
-./deploy.sh logs backend    # ATS backend only
-./deploy.sh logs landing    # Landing backend only
+# Portal backend Winston logs
+tail -f ~/logs/error.log ~/logs/combined.log
 
-# PM2 monitoring dashboard
-pm2 monit
+# Apache
+tail -f /var/log/apache2/landing-error.log
+```
+
+### Manual restarts
+
+```bash
+pm2 restart ats-backend ats-worker
+
+pkill -f "node .*/landing/backend/app.js"
+cd landing/backend && nohup node app.js > /tmp/landing-backend.log 2>&1 &
 ```

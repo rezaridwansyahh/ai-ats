@@ -41,28 +41,25 @@ Step 5 skips calling `createOnboarding()` again if an onboarding record
 already exists for that (candidate, offer) pair, since the service always
 generates a fresh checklist/schedule/milestone set rather than upserting.
 
-## Why this exists
+## Known gap: app grant
 
-The previous `../seed-onboarding.js` only inserted the bare
-`candidate_onboarding` row — no checklist, schedule, milestones, or
-check-ins — and required an already-accepted offer to exist by hardcoded
-id, with no path to get there from scratch. It also bundled in unrelated
-onboarding-chatbot document indexing. This chain covers the whole
-lifecycle instead, and reuses the real `OnboardingService` for the
-onboarding sub-records so they're guaranteed to match what a real accepted
-offer produces.
+`01-tenant.js` was written before multi-app and does not insert a
+`mapping_company_apps` row. Without it every Smart Recruitment route answers
+`403 APP_NOT_GRANTED` for the new tenant's user. Until the script does it,
+grant the app once (or toggle it in **Admin → Companies**):
 
-## Heads-up: stale schema files
+```sql
+INSERT INTO mapping_company_apps (company_id, app_id)
+SELECT c.id, a.id FROM core_company c, master_apps a
+WHERE c.name = 'Onboarding Demo Co' AND a.code = 'smart-recruitment'
+ON CONFLICT DO NOTHING;
+```
 
-While building this, found that `backend/src/db/onboarding-schema.sql` and
-`backend/src/db/migrations/010_onboarding_module.sql` both still referenced
-a `master_companies` table that never existed (should've been `core_company`)
-— running either against a fresh database would have failed outright.
+## Related
 
-- `migrations/010_onboarding_module.sql` — **kept and fixed** (`core_company`
-  now, matching `setup.sql`), since it's needed to patch an existing database
-  that predates this module rather than resetting it from scratch.
-- `onboarding-schema.sql` — **removed**. It was an identical standalone copy
-  of the same migration (no DROP statements, not used by any run path) —
-  keeping two copies of the same schema in sync by hand is exactly how this
-  bug happened in the first place.
+- `../seed-onboarding.js` — older ad hoc seeder: one bare onboarding record from
+  an already-accepted offer, plus indexing a compliance PDF into the onboarding
+  chatbot (Weaviate). Use this chain instead when you need the full lifecycle.
+- Main reset seed (`run-script.js` → `seed.js`) already includes onboarding
+  records from `src/db/data/candidate-onboarding.js`.
+- Module docs: `src/modules/onboarding/README.md`.

@@ -1,177 +1,88 @@
 # Onboarding Module
 
-Backend implementation untuk **Onboarding** flow di Myralix ATS.
+Backend for the **Onboarding** stage of Smart Recruitment: what happens after a candidate accepts the offer and signs the contract.
 
-## Overview
+1. **Pre-boarding** (before day one) — document checklist, day-one schedule, welcome message
+2. **Day 1–30** — weekly milestones, buddy, check-ins
+3. **Probation** (90 days) — D30 / D60 / D90 check-ins, manager evaluation, then `confirmed`
 
-Module ini handle 3 tahapan onboarding setelah candidate menerima offer & menandatangani contract:
+Related modules:
 
-1. **Pre-boarding** (sebelum hari pertama) — Checklist dokumen, schedule hari pertama, welcome message
-2. **Day 1-30** — Milestones onboarding, buddy system, weekly check-ins
-3. **Probation** (90 hari) — D30, D60, D90 check-ins, evaluasi manager
+| Module | Prefix | Purpose |
+|--------|--------|---------|
+| `onboarding/` (this) | `/api/onboarding` | Onboarding record, checklist, schedule, milestones, probation |
+| `onboarding-lms/` | `/api/onboarding-lms` | Curriculum builder (phases → modules → content, file uploads) and per-hire progress |
+| `portal-onboarding/` | `/api/portal-onboarding` | New-hire portal (email login, curriculum, journey, certificates) — own JWT, no staff login |
+| `onboarding assessment/` | `/api/onboarding-assessment-result`, `/api/onboarding-question` | Assessments inside the curriculum |
+| `chat-bot/` | `/api/chat-bot/{source,conversation,message}` | Onboarding assistant (OpenAI + Weaviate) over uploaded sources |
 
-## Database Schema
+All staff routes sit behind `requireApp('smart-recruitment')` in `app.js`.
 
-✅ Schema sudah terintegrasi di **Migration 010** dalam `backend/src/db/setup.sql` (lines 855-991).
+## Database
 
-**Tables:**
-- `candidate_onboarding` — Main record (1 per candidate per job)
-- `onboarding_checklist_item` — Pre-boarding checklist (KTP, NPWP, equipment, dll)
-- `onboarding_day_one_schedule` — Schedule hari pertama (09:00 HR welcome, dst)
-- `onboarding_milestone` — Milestones Week 1-4 (workspace access, first PR, dll)
-- `onboarding_probation_checkin` — D30, D60, D90 evaluasi
-- `onboarding_welcome_message` — Welcome message dari manager
-- `onboarding_hris_task` — Integration tasks (push to Talenta HRIS, dll)
+Tables are in `backend/src/db/setup.sql` (the source of truth for a fresh install):
 
-**To apply schema:**
+- `candidate_onboarding` — main record (one per candidate per offer), `current_stage`
+- `onboarding_checklist_item`, `onboarding_day_one_schedule`, `onboarding_milestone`, `onboarding_probation_checkin`, `onboarding_welcome_message`, `onboarding_hris_task`
+- LMS: `lms_phase`, `lms_module`, `lms_content`, `lms_progress`, `onboarding_certificate`
+- Assessment & assistant: `onboarding_assessment`, `onboarding_assessment_result`, `onboarding_chat_conversation`, `onboarding_chat_message`, `onboarding_source`
+
+`backend/src/db/migrations/010_onboarding_module.sql` patches a database that predates the module.
+
+## API (`/api/onboarding`)
+
+Permission: module `Offer & Onboard`, menu `Onboarding` (seeded in `backend/src/db/data/`).
+
+| Method | Path | Permission |
+|--------|------|-----------|
+| GET | `/workboard` | read — all onboarding records of the company |
+| GET | `/job/:job_id` | read |
+| GET | `/:onboarding_id` | read — detail with checklist, schedule, milestones, probation, welcome |
+| POST | `/create` | create — also generates the default template (below) |
+| PUT | `/:onboarding_id/checklist/:item_id` | update |
+| PUT | `/:onboarding_id/milestone/:milestone_id` | update |
+| PUT | `/:onboarding_id/probation/:checkin_id` | update |
+| POST | `/:onboarding_id/welcome` | update — add/replace welcome message |
+| PUT | `/:onboarding_id/advance` | update — `{ new_stage }` |
+| POST | `/:onboarding_id/confirm` | update — completes probation (`confirmed`) |
+
+`POST /create` body: `candidate_id`, `job_id`, `offer_id`, `candidate_name`, `position_title`, `start_date`, optional `buddy_user_id`, `manager_user_id`.
+
+Records are not created automatically when an offer is accepted; they come from `POST /create`, the main seed (`src/db/data/candidate-onboarding.js`) or the seed chain in `src/db/seeds/onboarding-flow/`.
+
+## Default template
+
+`OnboardingService.createOnboarding()` generates:
+
+- **Checklist (7)**: KTP, NPWP, BPJS, bank account, equipment form, emergency contact, welcome kit
+- **Day-one schedule (5)**: 09:00 HR welcome, 10:00 team intro, 12:00 lunch, 14:00 1:1, 16:00 setup
+- **Milestones (12)**: weeks 1–4
+- **Probation check-ins (3)**: D30 / D60 / D90 from `start_date`
+
+The template is the same for every company; per-company templates are not built yet.
+
+## Frontend
+
+| Route | Page | API |
+|-------|------|-----|
+| `/selection/onboarding` | `pages/OnboardingWorkboard.jsx` | `getOnboardingWorkboard()` |
+| `/selection/onboarding/:onboardingId` | `pages/Onboarding.jsx` (+ `components/onboarding/`) | `getOnboarding()`; without an id it shows demo data |
+| `/selection/onboarding/curriculum-maker` | `components/onboarding/Onboarding-content.jsx` | `onboarding-lms.api.js` |
+| `/selection/onboarding/curriculum` | `pages/OnboardingLmsPreview.jsx` (+ `components/onboarding-lms/`) | `portal-onboarding.api.js`, chat-bot APIs |
+
+## Manual test
+
 ```bash
-# Run full migration (akan create/reset semua tables)
-cd backend && node src/db/run-script.js
+TOKEN=...   # from POST /api/auth/login
+curl -X POST localhost:3000/api/onboarding/create -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"candidate_id":1,"job_id":1,"offer_id":1,"candidate_name":"Bagas Pratama","position_title":"Backend Engineer","start_date":"2026-08-01"}'
+curl localhost:3000/api/onboarding/workboard -H "Authorization: Bearer $TOKEN"
 ```
 
-`backend/src/db/setup.sql` is the single source of truth for a fresh
-install (what `run-script.js` applies). `backend/src/db/migrations/010_onboarding_module.sql`
-is kept for incrementally patching an existing database that predates this
-module — it had drifted out of sync (referenced a `master_companies` table
-that never existed; fixed to `core_company`, matching setup.sql). The
-standalone `onboarding-schema.sql` duplicate (same content, no DROP
-statements, not used by any run path) was removed since two copies of the
-same migration is how it drifted in the first place.
+For a full pipeline from an empty tenant to an onboarding record, use `src/db/seeds/onboarding-flow/`.
 
-## API Endpoints
+## Not built yet
 
-**Base path:** `/api/onboarding`
-
-### Read Operations
-- `GET /workboard` — Get all onboarding records (untuk workboard view)
-- `GET /job/:job_id` — Get onboarding by job
-- `GET /:onboarding_id` — Get full detail (with nested checklist, milestones, schedule, probation)
-
-### Create
-- `POST /create` — Create new onboarding record (auto-generates default checklist, milestones, schedule, probation check-ins)
-
-### Update
-- `PUT /:onboarding_id/checklist/:item_id` — Update checklist item status
-- `PUT /:onboarding_id/milestone/:milestone_id` — Update milestone status
-- `PUT /:onboarding_id/probation/:checkin_id` — Update probation check-in (manager notes, status)
-- `POST /:onboarding_id/welcome` — Add/update welcome message
-- `PUT /:onboarding_id/advance` — Advance to next stage (pre-boarding → day-1-30 → probation)
-- `POST /:onboarding_id/confirm` — Confirm employee (complete probation)
-
-## Module Structure
-
-```
-onboarding/
-├── onboarding.route.js       # Express routes
-├── onboarding.controller.js  # Request handlers
-├── onboarding.service.js     # Business logic
-├── onboarding.model.js       # Database queries
-└── README.md                 # This file
-```
-
-## RBAC Permissions
-
-Module: `Offer & Onboard`
-Menu: `Onboarding`
-Functions: `create`, `read`, `update`
-
-Ensure permissions exist in `global_permissions` table:
-```sql
-INSERT INTO global_permissions (module_id, menu_id, functionality_name)
-SELECT
-  (SELECT id FROM master_modules WHERE module_name = 'Offer & Onboard'),
-  (SELECT id FROM master_menus WHERE menu_name = 'Onboarding'),
-  functionality
-FROM (VALUES ('create'), ('read'), ('update')) AS t(functionality);
-```
-
-## Frontend Integration
-
-**API client:** `frontend/src/api/onboarding.api.js`
-**Page:** `frontend/src/pages/Onboarding.jsx`
-**Components:** `frontend/src/components/onboarding/*.jsx`
-
-Current state: Frontend uses mock data. To wire up real API:
-
-```javascript
-import { getOnboarding } from '@/api/onboarding.api';
-
-// In Onboarding.jsx useEffect:
-const response = await getOnboarding(onboarding_id);
-setOnboardingData(response.data.data);
-```
-
-## Default Template
-
-When creating a new onboarding record, the service auto-generates:
-
-**Checklist (7 items):**
-- KTP, NPWP, BPJS, Bank account, Equipment form, Emergency contact, Welcome kit
-
-**Schedule (5 items):**
-- 09:00 HR welcome, 10:00 Team intro, 12:00 Lunch, 14:00 1:1, 16:00 Setup
-
-**Milestones (12 items):**
-- Week 1: Workspace access, Codebase tour, First PR, 1:1 cadence
-- Week 2: Buddy sync, On-call shadow, Team retro, Goal-setting
-- Week 3-4: Lead ticket, First demo, HR check-in, Probation goals
-
-**Probation (3 check-ins):**
-- D30, D60, D90 scheduled based on start_date
-
-Templates dapat di-customize per company via admin UI (future work).
-
-## Testing
-
-**Manual test via Postman/curl:**
-
-1. **Create onboarding:**
-```bash
-POST /api/onboarding/create
-Headers: Authorization: Bearer <token>
-Body:
-{
-  "candidate_id": 1,
-  "job_id": 123,
-  "offer_id": 456,
-  "candidate_name": "Bagas Pratama",
-  "position_title": "Backend Engineer",
-  "start_date": "2026-08-01",
-  "buddy_user_id": 5,
-  "manager_user_id": 3
-}
-```
-
-2. **Get detail:**
-```bash
-GET /api/onboarding/:onboarding_id
-Headers: Authorization: Bearer <token>
-```
-
-3. **Update checklist:**
-```bash
-PUT /api/onboarding/:onboarding_id/checklist/:item_id
-Headers: Authorization: Bearer <token>
-Body:
-{
-  "status": "done"
-}
-```
-
-## Next Steps (Future Work)
-
-- [ ] Add email notifications (candidate pre-boarding reminder, buddy assignment)
-- [ ] HRIS integration (push to Talenta via webhook)
-- [ ] Customizable templates per company
-- [ ] Automated nudges (overdue checklist items, missed check-ins)
-- [ ] Analytics dashboard (avg time-to-productivity, probation pass rate)
-- [ ] Bulk onboarding (batch import new hires)
-
-## Changelog
-
-**v1.0 (14 Jul 2026)** — MVP scaffold
-- ✅ Database schema
-- ✅ Backend CRUD routes
-- ✅ Default template generation
-- ✅ Frontend API client
-- ⏳ Frontend wiring (uses mock data for now)
+- Email reminders (pre-boarding, buddy assignment) and automated nudges
+- HRIS push (`onboarding_hris_task` exists, no integration)
+- Per-company templates, bulk onboarding, analytics

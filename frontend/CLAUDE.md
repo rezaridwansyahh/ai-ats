@@ -1,170 +1,111 @@
 # Frontend CLAUDE.md
 
-React 19 + Vite 7 + Tailwind 4 SPA for the ATS (Applicant Tracking System).
+Portal frontend for Myralix — React 19 + Vite 7 + Tailwind 4 SPA served under `/portal/`. One SPA hosts every app (Smart Recruitment, People Hub, Attendance Intelligence), the public candidate/career pages, and the Super Admin panel. The marketing site is a separate project in `landing/frontend/`.
 
 ## Commands
 
 ```bash
-npm run dev       # Vite dev server on port 5173
-npm run build     # Production build
-npm run lint      # ESLint
+npm run dev       # Vite dev server → http://localhost:5173/portal/
+npm run build     # Production build → dist/ (deployed to /var/www/html/portal)
+npm run lint      # ESLint, incl. local/no-hardcoded-hex
 npm run preview   # Preview production build
 ```
 
 No test framework configured.
 
+## Configuration
+- **Base path**: `base: '/portal/'` in `vite.config.js` and `<BrowserRouter basename="/portal">` in `main.jsx`. Route paths in `App.jsx` are written without the prefix; hard redirects (`window.location.href`) must include `/portal`.
+- **API base URL**: `VITE_API_BASE_URL` in `.env` (see `.env.example`); both Axios instances call `${VITE_API_BASE_URL}/portal/api`.
+- **Version**: `vite.config.js` injects `VITE_APP_VERSION` (repo-root `package.json`) and `VITE_APP_COMMIT`; read them via `src/config/version.js`.
+- **Path alias**: `@` → `./src` (`vite.config.js` + `jsconfig.json`).
+- **UI**: Shadcn UI (New York, Radix) via `components.json`, Lucide icons, `sonner` toasts, `recharts` charts, `react-joyride` tours, `@dnd-kit` drag & drop, `next-themes` for light/dark.
+- **Styling**: warm cream tokens in `src/theme-override.css` (see root `CLAUDE.md` → Design System). Saved accent color is restored from `localStorage.accent` in `main.jsx`.
+
 ## Folder Structure
 
 ```
 src/
-├── api/                    # Axios API call functions (one file per resource)
-│   ├── axios.js            # Shared Axios instance, interceptors, token helpers
-│   ├── auth.api.js         # login, register
-│   ├── users.api.js        # CRUD users + role listing
-│   ├── roles.api.js        # CRUD roles
-│   ├── modules.api.js      # CRUD modules (RBAC)
-│   ├── menus.api.js        # CRUD menus (RBAC)
-│   ├── job-accounts.api.js # CRUD job platform accounts
-│   ├── job-postings.api.js # CRUD core job postings
-│   ├── job-posting-seek.api.js  # Seek-specific posting operations
-│   ├── job-sourcing.api.js # Job sourcing operations
-│   ├── job.api.js          # Job CRUD + AI generation (uses fetch for SSE streaming)
-│   ├── applicant.api.js    # Applicant CRUD
-│   ├── candidate.api.js    # Candidate operations
-│   ├── sourcing.api.js     # Sourcing operations
-│   ├── pipeline.api.js     # Pipeline CRUD
-│   ├── stage-category.api.js  # Stage category CRUD
-│   ├── template-stage.api.js  # Template stage CRUD
-│   ├── automation-setting.api.js # Automation settings
-│   ├── screening.api.js    # Screening operations
-│   ├── participant.api.js  # Assessment participants
-│   ├── question.api.js     # Assessment questions
-│   ├── assessment-battery-result.api.js  # Assessment results
-│   ├── linkedin.api.js     # LinkedIn-specific operations
-│   └── recruiter.api.js    # Recruiter CRUD
+├── App.jsx                 # All route definitions
+├── main.jsx                # ThemeProvider + BrowserRouter(basename="/portal")
+├── index.css, theme-override.css
 │
-├── services/
-│   └── auth.js             # loginUser, registerUser, logoutUser, getCurrentUser
+├── api/                    # One file per backend resource: <resource>.api.js (Axios)
+│   ├── axios.js            # Staff API instance: JWT, expiry check, 401/402/403 handling
+│   ├── portal-axios.js     # Candidate/employee portal instance (token in localStorage.portal_token)
+│   └── job.api.js          # Uses raw fetch() for SSE streaming (AI job generation)
 │
-├── components/
-│   ├── ui/                 # Shadcn UI primitives (button, card, dialog, table, etc.)
-│   ├── layout/             # True layout shells only
-│   │   ├── Dashboard-Layout.jsx   # Shell: sidebar + header + <Outlet />
-│   │   └── app-sidebar.jsx        # Dynamic sidebar built from permissions
-│   ├── auth/               # Auth form components
-│   │   ├── LoginCard.jsx          # Login form card
-│   │   └── RegisterCard.jsx       # Registration form card
-│   ├── cards/              # Reusable card components (StatCard)
-│   ├── user-management/    # Feature components: UserTable, UserFormDialog, etc.
-│   ├── role-management/    # Feature components: RoleTable, RoleFormDialog, etc.
-│   ├── job-account/        # Feature components: AccountTable, AccountFormDialog, etc.
-│   ├── job-posting/        # Feature components: JobPostingTable, SeekFormDialog, etc.
-│   ├── recruiter/          # Feature components: RecruiterTable, RecruiterFormDialog, etc.
-│   └── shared/             # Shared components: TablePagination
+├── features/               # Newer code is organized by feature
+│   ├── job/                # Job management: api/, components/, hooks/ (use-job-list/-edit/-detail), pages/
+│   ├── job-account/        # Platform accounts (Seek/LinkedIn) settings
+│   ├── company/            # Company settings + CompanyProvider context
+│   └── application-form/   # Career-page application form editor/renderer
 │
 ├── pages/                  # Route entry points — own state, data fetching, CRUD logic
-│   ├── Login.jsx           # Renders LoginCard
-│   ├── Register.jsx        # Renders RegisterCard
-│   ├── Dashboard.jsx       # Dashboard with stat cards (placeholder data)
-│   ├── UserManagement.jsx  # User CRUD, filtering, sorting, pagination
-│   ├── RoleManagement.jsx  # Role CRUD with permission assignment
-│   ├── Account.jsx         # Job account CRUD
-│   ├── Seek.jsx            # Seek posting CRUD with status tracking
-│   ├── SeekSourcing.jsx    # Seek sourcing management
-│   ├── CandidateSearch.jsx # Candidate search
-│   ├── DemoBooking.jsx     # Demo booking page
-│   ├── JobManagement.jsx   # Multi-step job creation with AI generation
-│   ├── SourceManagement.jsx # Source management
-│   ├── TalentPool.jsx      # Talent pool management
-│   ├── SourceCandidate.jsx # Source candidate page
-│   ├── AIMatching.jsx      # AI-based candidate matching
-│   ├── Assessment.jsx      # Assessment management
-│   ├── Report.jsx          # Reports
-│   ├── Recruiters.jsx      # Recruiter CRUD with status tracking
-│   ├── ComingSoon.jsx      # Catch-all placeholder for unbuilt routes
-│   └── Integrations.jsx    # Platform connection settings (placeholder)
+│   ├── portal/             # Public token-link pages (no login): offer, contract, BG consent, interview pack, QA, leave, assessment
+│   ├── Admin*.jsx          # Super Admin panel (companies, roles, changelog)
+│   ├── People*.jsx         # People Hub
+│   ├── Attendance*.jsx     # Attendance Intelligence
+│   └── …                   # Smart Recruitment, Settings, Profile, UserGuide, AppPicker, Careers*
 │
-├── hooks/                  # Custom React hooks
-│   ├── use-mobile.js       # Responsive breakpoint detection
-│   └── useSort.jsx         # Sortable table logic (toggle, apply, SortIcon)
+├── components/
+│   ├── ui/                 # Shadcn primitives
+│   ├── layout/             # Dashboard-Layout (app shell), app-sidebar, Admin-Dashboard-Layout, admin-sidebar, AppSwitcher, GlobalSearch, PipelineBar, breadcrumb-context
+│   ├── dashboard-layout/   # Sidebar building blocks (NavItem, TenantCard, UserFooter, AppVersion, …)
+│   ├── auth/               # LoginCard, RegisterCard, RecaptchaField, RequireSuperAdmin
+│   ├── shared/             # TablePagination, PositionsRail, SkillChips
+│   ├── tours/              # EndToEndTourProvider (guided product tour)
+│   └── <feature>/          # Presentational components per feature (interview/, offer-contract/, background-check/, settings/, …)
 │
-├── utils/
-│   └── permissions.js      # hasPermission, hasAnyPermission, hasAllPermissions, etc.
-│
-├── lib/
-│   └── utils.js            # cn() helper (clsx + tailwind-merge)
-│
-├── App.jsx                 # Route definitions
-├── main.jsx                # ReactDOM entry, wraps App in BrowserRouter
-└── index.css               # Global styles / Tailwind directives
+├── config/                 # apps.js (APP_META: icons/labels per app code), version.js
+├── hooks/                  # useApps, useRecaptcha, useSort, use-mobile
+├── utils/                  # apps.js (URL → app, stored grants), permissions.js, assessment-resume.js
+├── services/auth.js        # loginUser, registerUser, logoutUser, getCurrentUser
+├── constants/, data/, lib/ # Static data, batteries, cn() helper
+└── components/reui/        # Extra primitives (timeline, stepper)
 ```
 
 ## Key Patterns
 
-### Routing
-All routes are defined in `App.jsx`. Authenticated pages are nested inside `<DashboardLayout />` which provides the sidebar shell + `<Outlet />`.
+### Routing (`App.jsx`)
+Four groups of routes:
 
-```
-/                              → LandingPage (public)
-/login, /register              → standalone pages
-/dashboard                     → DashboardLayout > DashboardPage
-/settings/user-management      → DashboardLayout > UserManagementPage
-/settings/role-management      → DashboardLayout > RoleManagementPage
-/settings/recruiters           → DashboardLayout > RecruitersPage
-/settings/account              → DashboardLayout > AccountPage
-/settings/integrations         → DashboardLayout > IntegrationsPage
-/job-postings/seek             → DashboardLayout > SeekPage
-/job-management/seek-sourcing  → DashboardLayout > SeekSourcingPage
-/sourcing/job-management       → DashboardLayout > JobManagementPage
-/candidates/search             → DashboardLayout > CandidateSearchPage
-/sourcing/source-management    → DashboardLayout > SourceManagementPage
-/sourcing/talent-pool          → DashboardLayout > TalentPoolPage
-/sourcing/source-candidate     → DashboardLayout > SourceCandidatePage
-/selection/assessment          → DashboardLayout > AssessmentPage
-/selection/report              → DashboardLayout > ReportPage
-/selection/ai-matching         → DashboardLayout > AIMatchingPage
-* (catch-all)                  → DashboardLayout > ComingSoonPage
-```
+| Group | Paths | Guard |
+|-------|-------|-------|
+| Public | `/`, `/login`, `/register`, `/apps`, `/careers/:slug`, `/careers/:slug/jobs/:jobId` | none |
+| Token portals | `/offer/send/:token`, `/contract/send/:token`, `/offer/approve-view/:token`, `/bg/consent/:token`, `/interview/:token`, `/qa/:token`, `/leave/:token`, `/assessment-placement/:hash` | link token (`portal-axios.js`) |
+| Apps | inside `<DashboardLayout />` — Smart Recruitment (`/dashboard`, `/sourcing/*`, `/selection/*`, `/candidate-pipeline/*`, `/report-candidate/*`), People Hub (`/people/*`), Attendance (`/attendance/*`), shared (`/settings`, `/profile`, `/user-guide`); `*` → `ComingSoonPage` | login + app grant |
+| Super Admin | `/admin/dashboard`, `/admin/companies[/:id]`, `/admin/roles`, `/admin/changelog` inside `<AdminDashboardLayout />` | `<RequireSuperAdmin>` |
+
+### Multi-app
+- The active app is derived from the URL by `appCodeForPath()` in `utils/apps.js`: `/people` → `people-hub`, `/attendance` → `attendance-intelligence`, shared prefixes (`/settings`, `/profile`, `/user-guide`) → none, everything else → `smart-recruitment`.
+- `useApps()` loads the user's app grants (`GET /app/me`, cached in `localStorage.apps`). `DashboardLayout` redirects to `/apps` when the URL's app is not accessible; after login `landingPathFor()` goes straight to the only app or to the picker.
+- A `403` with `code: 'APP_NOT_GRANTED'` for the current app clears the cache and sends the user to `/portal/apps`.
+- Adding an app: register its prefix in `utils/apps.js`, display metadata in `config/apps.js`, and nav items in `app-sidebar.jsx`.
 
 ### Page → Feature Component Flow
-1. **Page** (`pages/X.jsx`) — owns state, data fetching, CRUD handlers, permission checks.
-2. **Feature components** (`components/<feature>/`) — presentational: tables, form dialogs, delete dialogs, filters, pagination.
+1. **Page** (`pages/X.jsx` or `features/<f>/pages/`) — owns state, data fetching, CRUD handlers, permission checks. In `features/`, data logic lives in a `use-<thing>.js` hook.
+2. **Feature components** (`components/<feature>/` or `features/<f>/components/`) — presentational: tables, form dialogs, delete dialogs, filters, pagination.
 
 ### API Layer
-- `api/<resource>.api.js` — raw Axios calls, returns Axios response.
-- `services/auth.js` — wraps auth API calls with token management.
-- All requests go through `api/axios.js` which handles JWT injection, token expiry, and 401 redirects.
+- `api/<resource>.api.js` — raw Axios calls, return the Axios response.
+- `api/axios.js` — injects the JWT, rejects expired tokens client-side, and on `401` clears auth and redirects to `/portal/login`; `402` (AI budget exceeded) shows an alert.
+- `api/portal-axios.js` — for public portal pages; never mix it with the staff instance.
 
 ### Auth & State
-- Auth state lives in **localStorage**: `token`, `user`, `role`, `permissions`, `userData`.
-- No global state library — component-level `useState` throughout.
-- JWT token is attached via Axios request interceptor; expired tokens redirect to `/login`.
+- localStorage keys: `token`, `user`, `role`, `permissions`, `userData` (set by `LoginCard`/`RegisterCard`), plus `apps`, `lastApp`, `portal_token`, `accent`.
+- No global state library — component-level `useState`; React context only for narrow cases (`CompanyProvider`, breadcrumb, tours).
+- Login/register/career forms use reCAPTCHA v2 when the backend reports a site key (`useRecaptcha`).
 
 ### RBAC / Permissions
-- Permissions stored in localStorage as `[{ module, menus: [{ menu, functionalities: [] }] }]`.
-- Check with `hasPermission(module, menu, functionality)` from `utils/permissions.js`.
-- Sidebar in `app-sidebar.jsx` dynamically renders nav items from the permissions array.
-- Pages gate CRUD buttons with `hasPermission()` (e.g., `canCreate`, `canEdit`, `canDelete`).
+- Permissions stored as `[{ module, menus: [{ menu, functionalities: [] }] }]`; modules carry `app_code`.
+- Check with `hasPermission(module, menu, functionality)` (also `hasAnyPermission`, `hasAllPermissions`) from `utils/permissions.js`.
+- `app-sidebar.jsx` renders nav items from permission modules whose `app` is the active app (or none); pages gate buttons with `canCreate` / `canEdit` / `canDelete`.
 
 ### Dialog Convention
-Dialog components receive these standard props:
-- `open` — boolean controlled state
-- `onOpenChange` — setter to close/open
-- Entity-specific props (e.g., `user`, `role`)
-- `onSubmit` / `onConfirm` — async handler
-- `loading` — disables buttons during submission
+Props: `open`, `onOpenChange`, entity-specific props, `onSubmit` / `onConfirm`, `loading`.
 
-### Sorting
-Use the `useSort()` hook which returns `{ toggle, apply, SortIcon }`. Call `toggle(field)` on header click, `apply(list)` to sort data, and `<SortIcon field="x" />` in column headers.
+### Sorting / Pagination / Search
+`useSort()` returns `{ toggle, apply, SortIcon }`. List pages follow `fetchData → filter → sort → paginate → render` with `TablePagination` (`components/shared/`, page sizes 10/25/50/100).
 
-### Pagination / Search / Filter
-Standard data flow across list pages: `fetchData → filter (search + status/role dropdown) → sort (useSort) → paginate → render`. Shared `TablePagination` component in `components/shared/` provides page size selector (10/25/50/100), row count display, and prev/next navigation.
-
-### AI Generation (JobManagement)
-`job.api.js` uses raw `fetch()` (not Axios) to stream SSE responses from `/api/job/generate`. The backend returns structured text with `[JOB_DESC]` and `[QUALIFICATIONS]` tags that get parsed client-side. Supports optional file upload (PDF/DOCX/TXT) for context.
-
-## Configuration
-- **Path alias**: `@` → `./src` (defined in `vite.config.js` + `jsconfig.json`)
-- **UI components**: Added via Shadcn CLI, configured in `components.json`
-- **API base URL**: Set via `VITE_API_BASE_URL` environment variable in `.env` (defaults to `http://localhost:3000` in development). Configured in `src/api/axios.js`.
-- **Icons**: Lucide React
+### AI Generation (Job edit)
+`job.api.js` streams SSE from `/job/generate` with raw `fetch()`; the reply carries `[JOB_DESC]` and `[QUALIFICATIONS]` tags parsed client-side. Optional PDF/DOCX/TXT upload for context.

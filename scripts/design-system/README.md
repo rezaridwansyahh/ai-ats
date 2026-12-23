@@ -1,6 +1,8 @@
 # Design System Migration Scripts
 
-Automation tools for maintaining Myralix warm cream design system.
+Automation tools for maintaining the Myralix warm cream design system in the portal frontend (`frontend/src`). Run them from the repo root — directory arguments are relative to it.
+
+Defaults: `find-hardcoded-colors.sh` → `frontend/src/components`, `replace-color.sh` → `frontend/src/components`, `verify-colors.sh` → `frontend/src`.
 
 ## Scripts
 
@@ -10,16 +12,16 @@ Find all hardcoded hex colors in JSX/JS files that should use CSS variables.
 
 **Usage**:
 ```bash
-./find-hardcoded-colors.sh [directory]
+./scripts/design-system/find-hardcoded-colors.sh [directory]
 ```
 
 **Examples**:
 ```bash
 # Search in components
-./find-hardcoded-colors.sh frontend/src/components
+./scripts/design-system/find-hardcoded-colors.sh frontend/src/components
 
 # Search entire frontend
-./find-hardcoded-colors.sh frontend/src
+./scripts/design-system/find-hardcoded-colors.sh frontend/src
 ```
 
 **Output**:
@@ -40,19 +42,19 @@ Batch replace a hex color across all JSX/JS files with confirmation.
 
 **Usage**:
 ```bash
-./replace-color.sh <OLD_COLOR> <NEW_COLOR> [directory]
+./scripts/design-system/replace-color.sh <OLD_COLOR> <NEW_COLOR> [directory]
 ```
 
 **Examples**:
 ```bash
 # Replace slate background with warm cream
-./replace-color.sh '#F8FAFC' '#FAF9F5'
+./scripts/design-system/replace-color.sh '#F8FAFC' '#FAF9F5'
 
 # Replace in specific directory
-./replace-color.sh '#E2E8F0' '#E9E3D5' frontend/src/components/assessment-d
+./scripts/design-system/replace-color.sh '#E2E8F0' '#E9E3D5' frontend/src/components/assessment-d
 
 # Replace old muted text
-./replace-color.sh '#64748B' '#6E6A5E'
+./scripts/design-system/replace-color.sh '#64748B' '#6E6A5E'
 ```
 
 **Features**:
@@ -74,16 +76,16 @@ Verify that warm cream migration is complete and no old slate colors remain in l
 
 **Usage**:
 ```bash
-./verify-colors.sh [directory]
+./scripts/design-system/verify-colors.sh [directory]
 ```
 
 **Examples**:
 ```bash
 # Verify entire frontend
-./verify-colors.sh frontend/src
+./scripts/design-system/verify-colors.sh frontend/src
 
 # Verify specific directory
-./verify-colors.sh frontend/src/components
+./scripts/design-system/verify-colors.sh frontend/src/components
 ```
 
 **Checks**:
@@ -132,19 +134,19 @@ Verify that warm cream migration is complete and no old slate colors remain in l
 
 1. **Find hardcoded colors**:
    ```bash
-   ./find-hardcoded-colors.sh frontend/src/components/new-feature
+   ./scripts/design-system/find-hardcoded-colors.sh frontend/src/components/new-feature
    ```
 
 2. **Replace each color**:
    ```bash
-   ./replace-color.sh '#F8FAFC' '#FAF9F5' frontend/src/components/new-feature
-   ./replace-color.sh '#E2E8F0' '#E9E3D5' frontend/src/components/new-feature
-   ./replace-color.sh '#64748B' '#6E6A5E' frontend/src/components/new-feature
+   ./scripts/design-system/replace-color.sh '#F8FAFC' '#FAF9F5' frontend/src/components/new-feature
+   ./scripts/design-system/replace-color.sh '#E2E8F0' '#E9E3D5' frontend/src/components/new-feature
+   ./scripts/design-system/replace-color.sh '#64748B' '#6E6A5E' frontend/src/components/new-feature
    ```
 
 3. **Verify migration**:
    ```bash
-   ./verify-colors.sh frontend/src/components/new-feature
+   ./scripts/design-system/verify-colors.sh frontend/src/components/new-feature
    ```
 
 4. **Review changes**:
@@ -202,7 +204,7 @@ chmod +x scripts/design-system/*.sh
 If verify script reports colors in dark mode, ignore - dark mode uses slate per plan.
 
 Check the line numbers:
-- Lines 122-206 in `theme-override.css` are dark mode (ignored by script)
+- The `.dark { … }` block in `theme-override.css` (from line 122) is dark mode and ignored by the script
 
 ### Colors in comments/strings
 
@@ -222,8 +224,7 @@ Check the line numbers:
 
 ## Migration History
 
-- **9a0f932** - Initial warm cream migration (33 files, 145 insertions)
-- **53aec43** - Add enforcement tooling and documentation (19 files, 1462 insertions)
+See `git log --grep="warm cream"` and `git log -- scripts/design-system` (migration in `63f105ef`, tooling in `8f31e9d2`).
 
 ---
 
