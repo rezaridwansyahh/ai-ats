@@ -4,7 +4,7 @@ const COLLECTION_NAME = 'OnboardingDocumentChunk';
 
 let clientPromise = null;
 
-function getClient() {
+export function getClient() {
   if (!clientPromise) {
     clientPromise = weaviate.connectToLocal({
       host: process.env.WEAVIATE_HOST || 'localhost',

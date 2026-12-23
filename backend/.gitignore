@@ -6,6 +6,7 @@
 /lms_content
 /backups
 /chatbot_sources
+/policy_sources
 
 .npmrc
 

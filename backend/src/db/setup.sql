@@ -1,6 +1,9 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS policy_article CASCADE;
+DROP TABLE IF EXISTS policy_document CASCADE;
+
 DROP TABLE IF EXISTS leave_request CASCADE;
 DROP TABLE IF EXISTS leave_balance CASCADE;
 DROP TABLE IF EXISTS pin_mapping CASCADE;
@@ -1649,4 +1652,25 @@ CREATE TABLE leave_balance (
   catatan VARCHAR(255),
   updated_at TIMESTAMP NOT NULL DEFAULT NOW(),
   UNIQUE (employee_id, tahun)
+);
+
+-- =============================================================================
+-- ASK HR
+-- =============================================================================
+CREATE TABLE policy_document (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  title VARCHAR(255) NOT NULL,
+  doc_type VARCHAR(20) NOT NULL,
+  effective_from DATE,
+  status VARCHAR(10) NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
+  file VARCHAR(255) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE policy_article (
+  id SERIAL PRIMARY KEY,
+  document_id INTEGER NOT NULL REFERENCES policy_document(id) ON DELETE CASCADE,
+  seq INTEGER NOT NULL,
+  content TEXT NOT NULL
 );

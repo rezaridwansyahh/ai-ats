@@ -43,6 +43,13 @@ const BREADCRUMB_MAP = {
   '/attendance/pengaturan': ['Attendance', 'Pengaturan'],
   '/attendance/impor': ['Attendance', 'Impor mesin absensi'],
   '/attendance/cuti': ['Attendance', 'Cuti & saldo'],
+  '/ask-hr':           ['Ask HR', 'Tanya HR'],
+  '/ask-hr/library':   ['Ask HR', 'Pustaka kebijakan'],
+  '/ask-hr/upload':    ['Ask HR', 'Unggah dokumen'],
+  '/ask-hr/queue':     ['Ask HR', 'Antrian HR'],
+  '/ask-hr/assistant': ['Ask HR', 'Asisten HR'],
+  '/ask-hr/analytics': ['Ask HR', 'Analitik pertanyaan'],
+  '/ask-hr/settings':  ['Ask HR', 'Pengaturan'],
 } 
 
 function resolveBreadcrumbs(pathname) {

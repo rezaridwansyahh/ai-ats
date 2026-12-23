@@ -17,7 +17,8 @@ import {
   FileText, Search, Stethoscope, FileSignature, UserCheck,
   BarChart3, Brain, ShieldCheck, Megaphone, Users, Bell,
   ChevronDown, Sparkles, Mail, GitBranch, Activity, Workflow,
-  BookOpen, CalendarClock, Upload, ScanLine, MapPin
+  BookOpen, CalendarClock, Upload, ScanLine, MapPin,
+  MessagesSquare, Library, Inbox
 } from 'lucide-react';
 import { hasPermission } from '@/utils/permissions';
 import { useCompany } from '@/features/company/context/CompanyProvider';
@@ -71,6 +72,14 @@ const iconMap = {
   'Attendance Leave':  CalendarClock,
   'Attendance Import': Upload,
   'Attendance Clock':  MapPin,
+
+  'Ask HR Chat':        MessagesSquare,
+  'Policy Library':     Library,
+  'Policy Upload':      Upload,
+  'HR Queue':           Inbox,
+  'HR Assistant':       Sparkles,
+  'Question Analytics': BarChart3,
+  'Ask HR Settings':    Settings,
 };
 
 const sectionIconMap = {
@@ -81,6 +90,7 @@ const sectionIconMap = {
   'Settings':        Settings,
   'People Hub':      Users,
   'Attendance':      CalendarClock,
+  'Ask HR':          MessagesSquare,
 };
 
 const DISPLAY_NAME_MAP = {
@@ -102,6 +112,14 @@ const DISPLAY_NAME_MAP = {
   'Attendance Leave':    'Cuti & saldo',
   'Attendance Import':   'Impor mesin absensi',
   'Attendance Clock':    'Absen klik (PWA)',
+
+  'Ask HR Chat':        'Tanya HR',
+  'Policy Library':     'Pustaka kebijakan',
+  'Policy Upload':      'Unggah dokumen',
+  'HR Queue':           'Antrian HR',
+  'HR Assistant':       'Asisten HR',
+  'Question Analytics': 'Analitik pertanyaan',
+  'Ask HR Settings':    'Pengaturan',
 };
 
 const routeMap = {
@@ -144,11 +162,23 @@ const routeMap = {
   'Attendance Import': '/attendance/impor',
   'Attendance Clock':  '/attendance/absen',
 
+  'Ask HR Chat':        '/ask-hr',
+  'Policy Library':     '/ask-hr/library',
+  'Policy Upload':      '/ask-hr/upload',
+  'HR Queue':           '/ask-hr/queue',
+  'HR Assistant':       '/ask-hr/assistant',
+  'Question Analytics': '/ask-hr/analytics',
+  'Ask HR Settings':    '/ask-hr/settings',
 };
 
 const PEOPLE_HUB_MENU_ORDER = [
   'People Overview', 'Employees', 'Workforce Dashboard', 'Reminders',
   'Excel Import', 'Document Scan', 'People Settings', 'AI Credits',
+];
+
+const ASK_HR_MENU_ORDER = [
+  'Ask HR Chat', 'Policy Library', 'Policy Upload', 'HR Queue',
+  'HR Assistant', 'Question Analytics', 'Ask HR Settings',
 ];
 
 const ATTENDANCE_MENU_KEYS = {
@@ -268,6 +298,12 @@ const useSidebarStructure = (permissions) => {
     if (att) {
       const rank = (m) => (ATTENDANCE_MENU_ORDER.indexOf(m) === -1 ? 999 : ATTENDANCE_MENU_ORDER.indexOf(m));
       att.menus.sort((x, y) => rank(x) - rank(y));
+    }
+
+    const askHr = bySection['Ask HR'];
+    if (askHr) {
+      const rank = (m) => (ASK_HR_MENU_ORDER.indexOf(m) === -1 ? 999 : ASK_HR_MENU_ORDER.indexOf(m));
+      askHr.menus.sort((x, y) => rank(x) - rank(y));
     }
     return Object.values(bySection).sort((a, b) => {
       // Sort menus within "Selection" section
@@ -505,6 +541,7 @@ export function AppSidebar({ apps, activeApp = SMART_RECRUITMENT }) {
   const isRouteActive = useCallback((menuName) => {
     const route = routeMap[menuName];
     if (!route) return false;
+    if (route === '/ask-hr') return location.pathname === route;
     return location.pathname === route || location.pathname.startsWith(route + '/');
   }, [location.pathname]);
 

@@ -74,6 +74,7 @@ import attendanceEvent from './src/modules/attendance-event/attendance-event.rou
 import attendanceImport from './src/modules/attendance-import/attendance-import.route.js';
 import leave from './src/modules/leave/leave.route.js';
 import portalLeave from './src/modules/portal-leave/portal-leave.route.js';
+import policy from './src/modules/policy/policy.route.js';
 
 
 const app = express();
@@ -179,6 +180,7 @@ api.use('/attendance-intelligence/attendance-event', attendanceEvent);
 api.use('/attendance-intelligence/attendance-import', attendanceImport);
 api.use('/attendance-intelligence/leave', leave);
 api.use('/portal-leave', portalLeave);
+api.use('/ask-hr/policy', policy);
 
 app.use(["/api", "/portal/api"], api);
 
