@@ -15,8 +15,8 @@ import getDb from '../../config/postgres.js';
 
 // ---- Edit these before running -------------------------------------------
 const COMPANY = {
-  name: 'PT Test ABC',
-  description: 'Demo tenant created via seed-new-tenant.js',
+  name: 'PT Abhimata Persada',
+  description: 'Demo',
   email: 'hello@nusantaratalent.example',
   website: 'https://nusantaratalent.example',
 };
@@ -29,8 +29,8 @@ const ROLE = {
 };
 
 const USER = {
-  email: 'admin@tes.com',
-  username: 'tes admin',
+  email: 'bakhtiar@myralix.com',
+  username: 'Admin',
   password: 'pass1', // plaintext here, hashed below before insert
 };
 // ---------------------------------------------------------------------------
