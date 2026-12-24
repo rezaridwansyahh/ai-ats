@@ -2,13 +2,15 @@ import { useSearchParams } from 'react-router-dom';
 import PageHead from '@/components/attendance/PageHead';
 import UploadDrop from '@/components/policy-upload/UploadDrop';
 import DraftReview from '@/components/policy-upload/DraftReview';
+import ConflictPublish from '@/components/policy-upload/ConflictPublish';
 
 const STEPS = ['Unggah', 'Ekstraksi pasal', 'Cek konflik', 'Terbitkan'];
 
 export default function PolicyUpload() {
   const [params, setParams] = useSearchParams();
   const id = params.get('id');
-  const step = id ? 2 : 1;
+  const step = id ? Number(params.get('step')) || 2 : 1;
+  const goTo = (n) => setParams({ id, step: String(n) });
 
   return (
     <div className="space-y-4">
@@ -35,9 +37,9 @@ export default function PolicyUpload() {
         })}
       </div>
 
-      {id
-        ? <DraftReview key={id} id={id} onReset={() => setParams({})} />
-        : <UploadDrop onUploaded={(newId) => setParams({ id: newId })} />}
+      {step === 1 && <UploadDrop onUploaded={(newId) => setParams({ id: newId, step: '2' })} />}
+      {step === 2 && <DraftReview key={id} id={id} onNext={() => goTo(3)} />}
+      {step > 2 && <ConflictPublish key={id} id={id} step={step} goTo={goTo} />}
     </div>
   );
 }

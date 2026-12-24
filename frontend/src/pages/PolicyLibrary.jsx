@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { listPolicies, deletePolicy } from '@/api/policy.api';
+import { listPolicies, deletePolicy, publishPolicy, archivePolicy } from '@/api/policy.api';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,18 @@ export default function PolicyLibrary() {
     if (!window.confirm(`Hapus draf "${doc.title}"?`)) return;
     try {
       await deletePolicy(doc.id);
+      await load();
+    } catch (e) {
+      setError(e.response?.data?.message || e.message);
+    }
+  };
+
+  const toggle = async (doc) => {
+    const archiving = doc.status === 'active';
+    if (!window.confirm(`${archiving ? 'Arsipkan' : 'Aktifkan'} "${doc.title}"?`)) return;
+    setError('');
+    try {
+      await (archiving ? archivePolicy : publishPolicy)(doc.id);
       await load();
     } catch (e) {
       setError(e.response?.data?.message || e.message);
@@ -60,8 +72,12 @@ export default function PolicyLibrary() {
                   <TableCell className="text-right">{d.article_count}</TableCell>
                   <TableCell><Badge variant="secondary">{{ draft: 'Draf', active: 'Aktif', archived: 'Nonaktif' }[d.status] ?? d.status}</Badge></TableCell>
                   <TableCell className="text-right">
-                    {d.status === 'draft' && (
+                    {d.status === 'draft' ? (
                       <Button variant="ghost" size="sm" onClick={() => remove(d)}>Hapus</Button>
+                    ) : (
+                      <Button variant="outline" size="sm" onClick={() => toggle(d)}>
+                        {d.status === 'active' ? 'Arsipkan' : 'Aktifkan'}
+                      </Button>
                     )}
                   </TableCell>
                 </TableRow>
