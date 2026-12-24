@@ -4,6 +4,7 @@
 
 const DEFAULT_THEME = {
   locale: 'en',
+  logo: null,
   colors: {
     primary: '#0A6E5C',
     primaryDark: '#08584A',
@@ -29,6 +30,8 @@ const THEMES = {
   // purple RGB 85/5/136, "titik biru" blue RGB 72/88/236, yellow secondary.
   'cv-bumilindo': {
     locale: 'id',
+    // Cropped from the brand guidelines PDF; served from frontend/public.
+    logo: `${import.meta.env.BASE_URL}brand/bumilindo/logo.png`,
     colors: {
       primary: '#650197',
       primaryDark: '#550588',

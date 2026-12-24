@@ -7,6 +7,8 @@ import { themeStyle, displayFont } from '../careers-theme';
 const FONT_HREF = 'https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap';
 
 export function CareerShell({ theme, company, slug, t, locale, onLocaleChange, children }) {
+  // The uploaded company logo wins; the theme's bundled logo is the fallback.
+  const logo = company?.logo_url || theme.logo;
   return (
     <div className="min-h-screen flex flex-col bg-[var(--c-bg)] text-[var(--c-ink)] text-[15px] leading-relaxed" style={themeStyle(theme)}>
       <link rel="stylesheet" href={FONT_HREF} />
@@ -14,11 +16,15 @@ export function CareerShell({ theme, company, slug, t, locale, onLocaleChange, c
       <header className="bg-white/90 backdrop-blur border-b border-[var(--c-line)] sticky top-0 z-20">
         <div className="max-w-[1080px] mx-auto px-5 h-16 flex items-center gap-3">
           <Link to={`/careers/${slug}`} className="flex items-center gap-3 min-w-0">
-            <CompanyMark company={company} />
-            <div className="min-w-0">
-              <div className="font-bold truncate" style={displayFont}>{company?.name}</div>
-              <div className="text-xs text-[var(--c-muted)] -mt-0.5">{t.careers}</div>
-            </div>
+            <CompanyMark company={company} logo={logo} />
+            {logo ? (
+              <span className="text-sm font-semibold text-[var(--c-muted)] border-l border-[var(--c-line)] pl-3">{t.careers}</span>
+            ) : (
+              <div className="min-w-0">
+                <div className="font-bold truncate" style={displayFont}>{company?.name}</div>
+                <div className="text-xs text-[var(--c-muted)] -mt-0.5">{t.careers}</div>
+              </div>
+            )}
           </Link>
           <span className="flex-1" />
           <Link to={`/careers/${slug}`} className="hidden sm:inline text-sm text-[var(--c-muted)] hover:text-[var(--c-primary)]">
@@ -50,9 +56,9 @@ export function CareerShell({ theme, company, slug, t, locale, onLocaleChange, c
   );
 }
 
-function CompanyMark({ company }) {
-  if (company?.logo_url) {
-    return <img src={company.logo_url} alt={company.name} className="h-10 w-auto max-w-[140px] object-contain" />;
+function CompanyMark({ company, logo }) {
+  if (logo) {
+    return <img src={logo} alt={company?.name} className="h-9 w-auto max-w-[150px] object-contain" />;
   }
   return (
     <div className="relative h-10 w-10 rounded-xl bg-[var(--c-primary)] text-white grid place-items-center font-bold shrink-0" style={displayFont}>
