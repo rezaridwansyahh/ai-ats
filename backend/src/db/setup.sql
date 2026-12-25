@@ -149,7 +149,7 @@ DROP TYPE IF EXISTS question_type_enum CASCADE;
 DROP TYPE IF EXISTS app_status_type CASCADE;
 
 -- Create ENUM type
-CREATE TYPE status_type AS ENUM ('Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked');
+CREATE TYPE status_type AS ENUM ('Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked', 'Closed');
 CREATE TYPE work_option_type AS ENUM ('On-site', 'Hybrid', 'Remote');
 CREATE TYPE work_type_type AS ENUM ('Full-time', 'Part-time', 'Contract', 'Casual');
 CREATE TYPE pay_type_type AS ENUM ('Hourly', 'Monthly', 'Annually');

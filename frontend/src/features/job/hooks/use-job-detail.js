@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { getJobById } from '../api/job.api';
+import { getJobById, updateJobStatus } from '../api/job.api';
 import { getByJobId as getJobChannels } from '@/api/job-sourcing.api';
 import { extractAccountCandidates } from '@/features/job-account/api/account.api';
 import { extractLinkedinApplicants } from '@/api/linkedin.api';
@@ -103,6 +103,21 @@ export function useJobDetail(id) {
       setCandidatesLoading(false);
     }
   }, [id, candidateFilterParams, candidatePage]);
+
+  const [updatingStatus, setUpdatingStatus] = useState(false);
+  const handleUpdateStatus = async (jobId, status) => {
+    setUpdatingStatus(true);
+    try {
+      await updateJobStatus(jobId, status);
+      await fetchJob();
+      toast.success(status === 'Closed' ? 'Job closed' : 'Job reopened');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to update job status');
+      throw err;
+    } finally {
+      setUpdatingStatus(false);
+    }
+  };
 
   const exportCandidates = async () => {
     if (exporting) return;
@@ -241,5 +256,6 @@ export function useJobDetail(id) {
     handleResync,
     exporting, exportCandidates,
     hasActiveCandidateSearch, candidateTotalPages,
+    updatingStatus, handleUpdateStatus,
   };
 }

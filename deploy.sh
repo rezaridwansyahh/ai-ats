@@ -89,6 +89,7 @@ MIGRATIONS=(
   "029_multi_app.sql"
   "030_people_hub_active.sql"
   "031_people_hub_tables.sql"
+  "032_job_status_closed.sql"
 )
 command -v psql > /dev/null || err "psql not found — install postgresql-client on this server."
 # Same env file the backend loads (see backend/src/config/env.js).

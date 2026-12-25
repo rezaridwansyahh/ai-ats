@@ -1,5 +1,7 @@
 import JobModel from './job.model.js';
 
+const VALID_STATUSES = ['Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked', 'Closed'];
+
 class JobService {
   async getAll(company_id) {
     return await JobModel.getAll(company_id);
@@ -12,9 +14,8 @@ class JobService {
   }
 
   async getByStatus(status, company_id) {
-    const validStatuses = ['Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked'];
-    if (!validStatuses.includes(status)) {
-      throw { status: 400, message: `status must be one of: ${validStatuses.join(', ')}` };
+    if (!VALID_STATUSES.includes(status)) {
+      throw { status: 400, message: `status must be one of: ${VALID_STATUSES.join(', ')}` };
     }
     return await JobModel.getByStatus(status, company_id);
   }
@@ -98,9 +99,8 @@ class JobService {
   }
 
   async updateStatus(id, status) {
-    const validStatuses = ['Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked'];
-    if (!validStatuses.includes(status)) {
-      throw { status: 400, message: `status must be one of: ${validStatuses.join(', ')}` };
+    if (!VALID_STATUSES.includes(status)) {
+      throw { status: 400, message: `status must be one of: ${VALID_STATUSES.join(', ')}` };
     }
 
     const job = await JobModel.getById(id);

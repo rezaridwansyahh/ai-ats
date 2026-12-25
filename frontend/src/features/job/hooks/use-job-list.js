@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { getJobs, deleteJob } from '../api/job.api';
+import { getJobs, deleteJob, updateJobStatus } from '../api/job.api';
 
 // Job Management's list/stats/delete logic, lifted out of the page.
 export function useJobList() {
@@ -34,6 +34,17 @@ export function useJobList() {
     }
   };
 
+  const handleUpdateStatus = async (id, status) => {
+    try {
+      await updateJobStatus(id, status);
+      await fetchJobs();
+      toast.success(status === 'Closed' ? 'Job closed' : 'Job reopened');
+    } catch (err) {
+      toast.error(err.response?.data?.message || err.message || 'Failed to update job status');
+      throw err;
+    }
+  };
+
   const stats = useMemo(() => {
     const totalApplicants = jobs.reduce((sum, j) => sum + (j.candidate_count ?? 0), 0);
     const jobsPosted = jobs.length;
@@ -42,5 +53,5 @@ export function useJobList() {
     return { totalApplicants, jobsPosted, openJobs, draftJobs };
   }, [jobs]);
 
-  return { jobs, loading, stats, fetchJobs, handleDeleteJob };
+  return { jobs, loading, stats, fetchJobs, handleDeleteJob, handleUpdateStatus };
 }

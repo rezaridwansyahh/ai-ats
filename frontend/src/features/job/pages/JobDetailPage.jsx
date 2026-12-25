@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
-  Loader2, AlertTriangle, ArrowLeft, Pencil, MapPin, Building2, ChevronUp,
+  Loader2, AlertTriangle, ArrowLeft, Pencil, MapPin, Building2, ChevronUp, Ban, RotateCcw,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
@@ -11,6 +11,7 @@ import { hasPermission } from '@/utils/permissions';
 
 import { StatusBadge } from '@/components/common';
 import CandidateDetailModal from '@/components/job-management/CandidateDetailModal';
+import { CloseJobDialog } from '@/components/job-management/CloseJobDialog';
 
 import OverviewCard from '../components/job-detail/OverviewCard';
 import JobDescriptionCard from '../components/job-detail/JobDescriptionCard';
@@ -26,6 +27,7 @@ export default function JobDetailPage() {
   const { id } = useParams();
   const [viewCandidate, setViewCandidate] = useState(null);
   const [viewModalOpen, setViewModalOpen] = useState(false);
+  const [closeToggleOpen, setCloseToggleOpen] = useState(false);
 
   const {
     job, channels, candidates, candidateTotal, candidatesLoading,
@@ -40,6 +42,7 @@ export default function JobDetailPage() {
     handleResync,
     exporting, exportCandidates,
     hasActiveCandidateSearch, candidateTotalPages,
+    updatingStatus, handleUpdateStatus,
   } = useJobDetail(id);
 
   // TEMP preview: dummy channels so the Posting card renders before real sync data
@@ -105,16 +108,30 @@ export default function JobDetailPage() {
           <Button variant="ghost" size="sm" className="text-xs" onClick={() => navigate('/sourcing/job-management')}>
             <ArrowLeft className="h-3.5 w-3.5 mr-1" /> Back to Jobs
           </Button>
-          {canEdit && (
-            <Button
-              size="sm"
-              variant="outline"
-              className="text-xs"
-              onClick={() => navigate(`/sourcing/job-management/${id}/edit`)}
-            >
-              <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
-            </Button>
-          )}
+          <div className="flex items-center gap-2">
+            {canEdit && job.status !== 'Draft' && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs"
+                onClick={() => setCloseToggleOpen(true)}
+              >
+                {job.status === 'Closed'
+                  ? <><RotateCcw className="h-3.5 w-3.5 mr-1.5" /> Reopen</>
+                  : <><Ban className="h-3.5 w-3.5 mr-1.5" /> Close Job</>}
+              </Button>
+            )}
+            {canEdit && (
+              <Button
+                size="sm"
+                variant="outline"
+                className="text-xs"
+                onClick={() => navigate(`/sourcing/job-management/${id}/edit`)}
+              >
+                <Pencil className="h-3.5 w-3.5 mr-1.5" /> Edit
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Title + meta */}
@@ -191,6 +208,13 @@ export default function JobDetailPage() {
         onOpenChange={setViewModalOpen}
         candidate={viewCandidate}
         jobId={id}
+      />
+      <CloseJobDialog
+        open={closeToggleOpen}
+        onOpenChange={setCloseToggleOpen}
+        job={job}
+        onConfirm={handleUpdateStatus}
+        loading={updatingStatus}
       />
     </>
   );

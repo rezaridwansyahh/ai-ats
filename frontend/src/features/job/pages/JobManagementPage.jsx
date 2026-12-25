@@ -15,8 +15,9 @@ export default function JobManagementPage() {
   const navigate = useNavigate();
   const canCreate = hasPermission('Sourcing', 'Job Management', 'create');
   const canDelete = hasPermission('Sourcing', 'Job Management', 'delete');
+  const canEdit = hasPermission('Sourcing', 'Job Management', 'update');
 
-  const { jobs, loading, stats, handleDeleteJob } = useJobList();
+  const { jobs, loading, stats, handleDeleteJob, handleUpdateStatus } = useJobList();
 
   const { run, setRun, markSeen, restart } = usePipelineTour('job-management-list');
   const { start: startFullWalkthrough } = useEndToEndTour();
@@ -71,8 +72,10 @@ export default function JobManagementPage() {
           jobs={jobs}
           loading={loading}
           onDeleteJob={handleDeleteJob}
+          onUpdateStatus={handleUpdateStatus}
           onSelectJob={handleSelectJob}
           canDelete={canDelete}
+          canEdit={canEdit}
         />
       </div>
 

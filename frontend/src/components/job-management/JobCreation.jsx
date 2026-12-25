@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Loader2, Trash2, SlidersHorizontal, Bookmark, MapPin, ChevronRight } from 'lucide-react';
+import { Loader2, Trash2, Ban, RotateCcw, SlidersHorizontal, Bookmark, MapPin, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -11,8 +11,9 @@ import {
 import { getRoleClass, formatSalaryBand, formatSinceDate } from '@/lib/job-display';
 import { StatusBadge } from '@/components/common';
 import { DeleteJobDialog } from './DeleteJobDialog';
+import { CloseJobDialog } from './CloseJobDialog';
 
-const STATUS_OPTIONS = ['Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked'];
+const STATUS_OPTIONS = ['Draft', 'Active', 'Running', 'Expired', 'Failed', 'Blocked', 'Closed'];
 const PAGE_SIZE = 10;
 
 const TABS = [
@@ -20,7 +21,7 @@ const TABS = [
   { key: 'live',   label: 'Live',   match: s => s === 'Active' || s === 'Running' },
   { key: 'draft',  label: 'Drafts', match: s => s === 'Draft' },
   { key: 'paused', label: 'Paused', match: s => s === 'Blocked' },
-  { key: 'closed', label: 'Closed', match: s => s === 'Expired' || s === 'Failed' },
+  { key: 'closed', label: 'Closed', match: s => s === 'Expired' || s === 'Failed' || s === 'Closed' },
 ];
 
 /**
@@ -45,8 +46,10 @@ export default function JobCreation({
   jobs,
   loading,
   onDeleteJob,
+  onUpdateStatus,
   onSelectJob,
   canDelete = true,
+  canEdit = true,
 }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -54,6 +57,8 @@ export default function JobCreation({
   const [page, setPage] = useState(1);
   const [jobToDelete, setJobToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
+  const [jobToCloseToggle, setJobToCloseToggle] = useState(null);
+  const [togglingStatus, setTogglingStatus] = useState(false);
 
   const tabCounts = useMemo(() => {
     const counts = {};
@@ -95,6 +100,20 @@ export default function JobCreation({
       await onDeleteJob(id);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleCloseToggleClick = (e, job) => {
+    e.stopPropagation();
+    setJobToCloseToggle(job);
+  };
+
+  const handleConfirmCloseToggle = async (id, status) => {
+    setTogglingStatus(true);
+    try {
+      await onUpdateStatus(id, status);
+    } finally {
+      setTogglingStatus(false);
     }
   };
 
@@ -291,6 +310,17 @@ export default function JobCreation({
                             >
                               Open <ChevronRight className="h-3 w-3 ml-1" />
                             </Button>
+                            {canEdit && job.status !== 'Draft' && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground"
+                                onClick={e => handleCloseToggleClick(e, job)}
+                                title={job.status === 'Closed' ? 'Reopen' : 'Close'}
+                              >
+                                {job.status === 'Closed' ? <RotateCcw className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                              </Button>
+                            )}
                             {canDelete && (
                               <Button
                                 variant="ghost"
@@ -380,6 +410,13 @@ export default function JobCreation({
         job={jobToDelete}
         onConfirm={handleConfirmDelete}
         loading={deleting}
+      />
+      <CloseJobDialog
+        open={!!jobToCloseToggle}
+        onOpenChange={(v) => !v && setJobToCloseToggle(null)}
+        job={jobToCloseToggle}
+        onConfirm={handleConfirmCloseToggle}
+        loading={togglingStatus}
       />
     </div>
   );
