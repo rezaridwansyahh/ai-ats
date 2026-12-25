@@ -187,21 +187,18 @@ export default function JobCreation({
             ) : (
               /* table-fixed + percentage widths (same pattern as TalentPoolPage):
                  columns scale with the table's actual width instead of being
-                 pinned to a px sum. Lowest-priority columns (Cities, Headcount,
-                 Channels, Owner) also collapse away below lg/xl so the visible
-                 columns stay readable instead of getting squeezed thin. */
+                 pinned to a px sum. Cities, the lowest-priority column, also
+                 collapses away below lg so the visible columns stay readable
+                 instead of getting squeezed thin. */
               <Table className="table-fixed w-full">
                 <TableHeader className="bg-muted/30">
                   <TableRow className="hover:bg-transparent">
                     <TableHead className="w-[22%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground pl-6 py-3">Role</TableHead>
-                    <TableHead className="w-[9%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Status</TableHead>
-                    <TableHead className="hidden lg:table-cell w-[14%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Cities</TableHead>
-                    <TableHead className="w-[15%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Salary</TableHead>
-                    <TableHead className="hidden xl:table-cell w-[9%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Headcount</TableHead>
-                    <TableHead className="w-[15%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Applicants</TableHead>
-                    <TableHead className="hidden xl:table-cell w-[10%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Channels</TableHead>
-                    <TableHead className="hidden lg:table-cell w-[6%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Owner</TableHead>
-                    <TableHead className="w-[12%] text-[10px] font-bold uppercase text-right pr-6 py-3" />
+                    <TableHead className="w-[10%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Status</TableHead>
+                    <TableHead className="hidden lg:table-cell w-[16%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Cities</TableHead>
+                    <TableHead className="w-[18%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Salary</TableHead>
+                    <TableHead className="w-[16%] text-[10px] font-bold uppercase tracking-wide text-muted-foreground py-3">Applicants</TableHead>
+                    <TableHead className="w-[18%] text-[10px] font-bold uppercase py-3" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -263,11 +260,6 @@ export default function JobCreation({
                           {formatSalaryBand(job)}
                         </TableCell>
 
-                        {/* Headcount — TEMPLATE: no field exists. Hidden below xl. */}
-                        <TableCell className="hidden xl:table-cell py-3.5">
-                          <TemplateTag label="—/—" />
-                        </TableCell>
-
                         {/* Applicants — real, candidate_count */}
                         <TableCell className="py-3.5 min-w-0">
                           <div className="flex items-center gap-2 flex-wrap min-w-0">
@@ -284,23 +276,8 @@ export default function JobCreation({
                           </div>
                         </TableCell>
 
-                        {/* Channels — TEMPLATE: job-posting endpoint returns empty. Hidden below xl. */}
-                        <TableCell className="hidden xl:table-cell py-3.5">
-                          <TemplateTag />
-                        </TableCell>
-
-                        {/* Owner — TEMPLATE: no recruiter/owner field on job. Hidden below lg. */}
-                        <TableCell className="hidden lg:table-cell py-3.5">
-                          <span
-                            className="flex items-center justify-center h-6 w-6 rounded-full border border-dashed text-[9px] text-muted-foreground/60 italic"
-                            title="Not yet wired to backend"
-                          >
-                            —
-                          </span>
-                        </TableCell>
-
                         {/* Actions — single Open button (per mockup) + delete, stopPropagation so row click doesn't double-fire */}
-                        <TableCell className="text-right pr-6 py-3.5" onClick={e => e.stopPropagation()}>
+                        <TableCell className="pr-6 py-3.5" onClick={e => e.stopPropagation()}>
                           <div className="inline-flex items-center gap-1.5 flex-nowrap">
                             <Button
                               variant="outline"
