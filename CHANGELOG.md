@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.9.0](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.3...v1.9.0) (2026-12-25)
+
+### Features
+
+* **careers:** add bumilindo logo as career page fallback ([e754f03](https://github.com/rezaridwansyahh/ai-ats/commit/e754f03bcac153ac091ea54ab2ffb62ddf6362da))
+* **careers:** align career page layout with the careers prototype ([dac131e](https://github.com/rezaridwansyahh/ai-ats/commit/dac131e8f02c832670a8dbc8caf2fab89cb98fee))
+* **careers:** revamp career page with per-tenant branding ([5217639](https://github.com/rezaridwansyahh/ai-ats/commit/52176390abe574fcb1cd0f79a5b67ebda6c7a4f8))
+
+### Bug Fixes
+
+* ui ux unggah dokumen menu ask_hr ([ef8fb4f](https://github.com/rezaridwansyahh/ai-ats/commit/ef8fb4ff9491fed2edf65630e9ae73f78300df5b))
+
 ## [1.8.3](https://github.com/rezaridwansyahh/ai-ats/compare/v1.8.2...v1.8.3) (2026-12-13)
 
 ### Performance
