@@ -2,6 +2,7 @@ import { Routes, Route } from 'react-router-dom';
 import { Card, CardContent } from '@/components/ui/card';
 import PolicyLibrary from './PolicyLibrary';
 import PolicyUpload from './PolicyUpload';
+import PolicyChat from './PolicyChat';
 
 function ComingSoon({ title }) {
   return (
@@ -17,7 +18,7 @@ function ComingSoon({ title }) {
 export default function AskHrPage() {
   return (
     <Routes>
-      <Route index element={<ComingSoon title="Tanya HR" />} />
+      <Route index element={<PolicyChat />} />
       <Route path="library" element={<PolicyLibrary />} />
       <Route path="upload" element={<PolicyUpload />} />
       <Route path="queue" element={<ComingSoon title="Antrian HR" />} />

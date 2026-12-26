@@ -1,6 +1,7 @@
 -- Drop tables in reverse dependency order (most dependent first)
 
 -- ai_lab tables 
+DROP TABLE IF EXISTS policy_chat_message CASCADE;
 DROP TABLE IF EXISTS policy_article CASCADE;
 DROP TABLE IF EXISTS policy_document CASCADE;
 
@@ -1674,3 +1675,14 @@ CREATE TABLE policy_article (
   seq INTEGER NOT NULL,
   content TEXT NOT NULL
 );
+
+CREATE TABLE policy_chat_message (
+  id SERIAL PRIMARY KEY,
+  company_id INTEGER NOT NULL REFERENCES core_company(id) ON DELETE CASCADE,
+  user_id INTEGER NOT NULL REFERENCES master_users(id) ON DELETE CASCADE,
+  role VARCHAR(10) NOT NULL CHECK (role IN ('user', 'assistant')),
+  content TEXT NOT NULL,
+  sources JSONB,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX idx_policy_chat_user ON policy_chat_message (user_id, id);
